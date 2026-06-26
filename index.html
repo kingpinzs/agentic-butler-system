@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>The Butler — Zoom Explorer</title>
+<style>
+  :root{ --bg:#080b11; --fg:#eaf1f8; --muted:#8aa0b8; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; color:var(--fg);
+    background:radial-gradient(ellipse 120% 95% at 50% 36%, #122a47 0%, #0b1626 40%, #070c16 72%, #04060a 100%);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; overflow:hidden; }
+  #bg{ position:fixed; inset:0; z-index:0; pointer-events:none; }
+  #stage{ position:fixed; inset:0; cursor:grab; }
+  #stage.grabbing{ cursor:grabbing; }
+  svg{ width:100%; height:100%; display:block; }
+  rect.node{ vector-effect:non-scaling-stroke; }
+  text{ fill:var(--fg); pointer-events:none; paint-order:stroke; }
+  .ttl{ font-weight:700; }
+  .sum{ font-weight:400; fill:#cdddf0; }
+  .item{ font-weight:500; fill:#eef5fc; }
+  path.link{ fill:none; stroke:#9fc0e8; vector-effect:non-scaling-stroke; }
+  text.lnk{ fill:#9fc0e8; font-weight:600; }
+  text.packet{ paint-order:stroke; filter:drop-shadow(0 0 7px #4fe3ff) drop-shadow(0 0 3px #aef0ff); }
+  path.trail{ fill:none; stroke:#4fe3ff; stroke-linecap:round; stroke-linejoin:round; opacity:.9; vector-effect:non-scaling-stroke; filter:drop-shadow(0 0 4px #2aa8d8); }
+  #hud{ position:fixed; top:13px; left:16px; right:16px; display:flex; justify-content:space-between; gap:16px; pointer-events:none; }
+  #title{ font-size:15px; font-weight:700; }
+  #title small{ display:block; font-weight:400; color:var(--muted); font-size:12px; margin-top:2px; }
+  #crumb{ font-size:13px; color:#bcd; background:rgba(16,24,36,.72); padding:7px 11px; border-radius:8px; border:1px solid #213049; max-width:62vw; text-align:right; }
+  #crumb b{ color:#fff; }
+  #controls{ position:fixed; bottom:14px; left:16px; display:flex; gap:8px; }
+  button{ background:#16202e; color:#cfe0f2; border:1px solid #28394f; border-radius:8px; padding:7px 12px; font-size:13px; cursor:pointer; }
+  button:hover{ background:#1d2a3c; }
+  #hint{ position:fixed; bottom:16px; right:16px; color:var(--muted); font-size:12px; }
+  #jobbtn{ background:#3a2a12; border-color:#6b4e1f; color:#ffcf7a; }
+  #buildbtn{ background:#10261a; border-color:#1f7a3d; color:#7fe3a3; }
+  #buildlegend{ position:fixed; top:50%; left:24px; transform:translateY(-50%); display:none; z-index:5;
+    background:rgba(8,13,22,.82); border:1px solid #2a3a52; border-radius:14px; padding:18px 24px; font-size:19px; line-height:2.1; backdrop-filter:blur(3px); }
+  #buildlegend b{ display:block; font-size:13px; color:#9fb4cc; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:10px; font-weight:700; }
+  #buildlegend .row{ display:flex; align-items:center; gap:12px; }
+  #buildlegend .sw{ width:24px; height:24px; border-radius:6px; border:1px solid rgba(255,255,255,.28); box-shadow:0 0 10px rgba(0,0,0,.4); }
+  #cmtbtn{ background:#2a1230; border-color:#6b1f5e; color:#e8a3ff; }
+  #commentpanel{ position:fixed; top:54px; right:16px; width:324px; max-height:80vh; overflow:auto; display:none; background:rgba(12,18,28,.97); border:1px solid #2a3a52; border-radius:10px; padding:10px; z-index:6; font-size:13px; }
+  #commentpanel h4{ margin:2px 2px 8px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; font-weight:600; }
+  .clink{ cursor:pointer; color:#9fc0e8; }
+  #cnew{ display:none; background:#16202e; border:1px solid #28394f; border-radius:8px; padding:8px; margin-bottom:8px; }
+  #cnewtarget{ font-weight:600; color:#e8a3ff; display:block; margin-bottom:6px; }
+  #commentpanel textarea, #commentpanel input{ width:100%; box-sizing:border-box; background:#0c1320; color:#eaf1f8; border:1px solid #28394f; border-radius:6px; padding:6px; font-size:13px; margin:3px 0; font-family:inherit; }
+  .cmt{ border:1px solid #28394f; border-radius:8px; padding:8px; margin:6px 0; background:#121c2a; }
+  .cmt.sel{ border-color:#e8a3ff; box-shadow:0 0 0 1px #e8a3ff; }
+  .cmt.resolved{ opacity:.5; }
+  .cmt .chead{ font-size:11px; color:#9fb4cc; display:flex; justify-content:space-between; cursor:pointer; gap:8px; }
+  .cmt .ctgt{ color:#e8a3ff; font-weight:600; }
+  .cmt .cbody{ margin:5px 0; cursor:pointer; }
+  .cmt .creply{ font-size:12px; color:#cdddf0; border-left:2px solid #3a4a60; padding-left:6px; margin:3px 0; }
+  .cmt .cbtns{ display:flex; gap:6px; margin-top:5px; }
+  .cmt .cbtns button{ padding:3px 8px; font-size:11px; }
+  #jobpanel{ position:fixed; left:16px; bottom:56px; width:320px; max-height:62vh; overflow:auto; display:none;
+    background:rgba(12,18,28,.97); border:1px solid #2a3a52; border-radius:10px; padding:8px; z-index:5; }
+  #jobpanel h4{ margin:6px 8px 8px; font-size:12px; color:var(--muted); font-weight:600; }
+  .jobrow{ display:block; width:100%; text-align:left; margin:4px 0; padding:8px 10px; border-radius:8px;
+    background:#16202e; border:1px solid #28394f; color:#e6eef8; cursor:pointer; font-size:13px; font-weight:600; }
+  .jobrow:hover{ background:#20304a; }
+  .jobrow small{ display:block; color:#8aa0b8; font-size:11px; font-weight:400; margin-top:3px; }
+  #tour{ position:fixed; left:50%; transform:translateX(-50%); bottom:16px; display:none; align-items:center; gap:16px;
+    background:rgba(12,18,28,.97); border:1px solid #6b4e1f; border-radius:10px; padding:9px 14px; max-width:90vw; z-index:5; }
+  #tourhdr{ font-weight:700; color:#ffcf7a; font-size:13px; white-space:nowrap; }
+  #tourstep{ color:#eaf1f8; font-size:13px; }
+  .tctl{ display:flex; gap:6px; }
+  .tctl button{ padding:5px 10px; }
+  #techbtn{ background:#0f2128; border-color:#1f6b7a; color:#7fe0e3; }
+  #techpanel{ position:fixed; top:54px; right:16px; width:366px; max-height:84vh; overflow:auto; display:none;
+    background:rgba(12,18,28,.97); border:1px solid #2a3a52; border-radius:10px; padding:10px; z-index:6; font-size:13px; }
+  #techpanel h4{ margin:2px 2px 4px; font-size:12px; color:var(--muted); font-weight:600; }
+  #techpanel .sub{ margin:0 2px 8px; font-size:11px; color:#8aa0b8; }
+  .tgrp{ margin:9px 0; border:1px solid #28394f; border-radius:9px; overflow:hidden; }
+  .tgrp .thead{ padding:8px 10px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .tgrp .ttech{ font-weight:700; font-size:13px; }
+  .tgrp .tstack{ font-weight:400; font-size:11px; opacity:.85; white-space:nowrap; }
+  .tgrp.bY .thead{ background:#13301f; } .tgrp.bY .ttech{ color:#8fe6ad; }
+  .tgrp.bP .thead{ background:#2e260f; } .tgrp.bP .ttech{ color:#e8c473; }
+  .tgrp.bN .thead{ background:#2c1414; } .tgrp.bN .ttech{ color:#e69a9a; }
+  .trow{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 10px; border-top:1px solid #1c2838; }
+  .trow .tname{ cursor:pointer; color:#cfe2ff; }
+  .trow .tname:hover{ color:#fff; text-decoration:underline; }
+  .trow a.trepo{ font-size:11px; color:#7fd0ff; text-decoration:none; white-space:nowrap; }
+  .trow a.trepo:hover{ text-decoration:underline; }
+  .trow .tnobuild{ font-size:11px; color:#c98a6a; white-space:nowrap; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="hud">
+  <div id="title">The Butler — Zoom Explorer<small>my agentic assistant · design blueprint · scroll to zoom · drag to pan · click a box to dive · click a job to trace its path</small></div>
+  <div id="crumb"></div>
+</div>
+<div id="stage"><svg id="svg"><defs>
+  <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#9fc0e8"/></marker>
+</defs><g id="root"></g></svg></div>
+<div id="controls"><button id="reset">Reset ⟲</button><button id="out">Up ▲</button><button id="jobbtn">▶ Job queue</button><button id="buildbtn">✓ Built?</button><button id="cmtbtn">💬 Comments</button><button id="techbtn">⚙ Tech</button></div>
+<div id="buildlegend"><b>Build status</b>
+  <div class="row"><span class="sw" style="background:#1f7a3d"></span>built / exists</div>
+  <div class="row"><span class="sw" style="background:#b8860b"></span>partial</div>
+  <div class="row"><span class="sw" style="background:#8a2a2a"></span>to build</div></div>
+<div id="commentpanel">
+  <h4><span>Comments — click a box to tag it</span><span><span id="cmtexport" class="clink">⤓ export</span> · <span id="cmtimport" class="clink">⤴ import</span></span></h4>
+  <div id="cnew"><span id="cnewtarget"></span><textarea id="ctext" rows="2" placeholder="comment…"></textarea><input id="cauthor" placeholder="your name"/><button id="cadd">Add comment</button></div>
+  <div id="clist"></div>
+</div>
+<div id="techpanel">
+  <h4><span>Tech &amp; repo key</span><span style="opacity:.6">⚙ what each part is built with</span></h4>
+  <div class="sub">Click a component name to fly to it · click a repo to open it. Repo = already built; “to build” = not yet.</div>
+  <div id="tlist"></div>
+</div>
+<div id="tour"><span id="tourhdr"></span><span id="tourstep"></span><span class="tctl"><button id="tprev">◀</button><button id="tplay">❚❚</button><button id="tnext">▶</button><button id="tstop">✕ exit</button></span></div>
+<div id="hint">design artifact · architecture for my butler (pre-build)</div>
+
+<script>
+const NS="http://www.w3.org/2000/svg";
+// ---- ambient particle-network background (record-ready) ----
+(function(){ const cv=document.getElementById('bg'), cx=cv.getContext('2d'); let w,h,ps=[];
+  function rs(){ w=cv.width=innerWidth; h=cv.height=innerHeight; } rs(); addEventListener('resize',rs);
+  const N=Math.max(40,Math.min(120,Math.floor(innerWidth*innerHeight/15000)));
+  for(let i=0;i<N;i++) ps.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*0.22,vy:(Math.random()-.5)*0.22});
+  function tick(){ cx.clearRect(0,0,w,h);
+    for(const p of ps){ p.x+=p.vx; p.y+=p.vy; if(p.x<0)p.x+=w; else if(p.x>w)p.x-=w; if(p.y<0)p.y+=h; else if(p.y>h)p.y-=h; }
+    for(let i=0;i<ps.length;i++){ const a=ps[i]; for(let j=i+1;j<ps.length;j++){ const b=ps[j], dx=a.x-b.x, dy=a.y-b.y, d2=dx*dx+dy*dy;
+      if(d2<15000){ cx.strokeStyle='rgba(86,170,255,'+(1-d2/15000)*0.18+')'; cx.lineWidth=1; cx.beginPath(); cx.moveTo(a.x,a.y); cx.lineTo(b.x,b.y); cx.stroke(); } } }
+    cx.fillStyle='rgba(130,205,255,0.65)'; for(const p of ps){ cx.beginPath(); cx.arc(p.x,p.y,1.4,0,6.283); cx.fill(); }
+    requestAnimationFrame(tick); }
+  tick();
+})();
+// ---------- DATA: structure + relationships + real leaf data ----------
+// node = {name, sum, cat, kids[], items[], lay[[x,y,w,h]…in 0..1], links[[from,to,label]…]}
+const T = {
+ name:"THE BUTLER", sum:"my agentic butler · I drive it · it works my world", cat:"root",
+ lay:[[0.00,0.30,0.15,0.42],[0.18,0.03,0.54,0.74],[0.80,0.30,0.20,0.40],[0.18,0.81,0.27,0.18],[0.50,0.81,0.27,0.18]],
+ links:[[0,1,"asks"],[1,2,"acts"],[2,1,"data ⟲"],[3,1,"watches"],[4,1,"improve"]],
+ kids:[
+  { name:"Me / Interactors", sum:"who drives it + HOW (outside)", cat:"human", kids:[
+     { name:"Me", sum:"the only requester + approver", cat:"human", items:["requester (just me)","HITL approver","reviewer / corrector"]},
+     { name:"Interfaces — the HOW", sum:"cockpit · chat · CLI · Slack · email · voice", cat:"human", kids:[
+        { name:"Cockpit dashboard", sum:"primary · THIS explorer becomes the live one", cat:"human", items:["the design artifact (this file)","later: job queue · activity · deliverables","one-click approvals","kill-switch toggle","predefined actions, not free chat"]},
+        { name:"Chat", sum:"conversational (lat-chatbot base)", cat:"human", items:["gateway tools","streaming","interruptible","history sidebar"]},
+        { name:"CLI / TUI", sum:"terminal", cat:"human", items:["headless claude-work runs","scripts","cron-friendly"]},
+        { name:"Slack / Text", sum:"notify + act", cat:"human", items:["notify + @-mention","deep links to cockpit","quick commands"]},
+        { name:"Email", sum:"async", cat:"human", items:["draft + send (gated)","Gmail","attachments"]},
+        { name:"Voice (later)", sum:"future", cat:"human", items:["hands-free capture","read me the brief"]},
+     ]},
+  ]},
+  { name:"The Butler", sum:"the gated core · everything in & out is checked", cat:"prot",
+    lay:[[0.00,0.00,0.13,1.00],[0.16,0.00,0.68,0.34],[0.16,0.38,0.68,0.62],[0.87,0.00,0.13,1.00]],
+    links:[[0,1,"gated in"],[1,2,"USE"],[2,3,"act"]],
+    kids:[
+     { name:"Input protection", sum:"what comes in is safe", cat:"gate", kids:[
+        { name:"Identity / accounts", sum:"my logins", cat:"gate", items:["my Google OAuth (Gmail/Cal/Drive)","gateway who_am_i (work tools)","Robinhood / per-tool tokens","single user — me"]},
+        { name:"Inbound-content guard", sum:"email + web can carry injections", cat:"gate", items:["prompt-injection guard on mail + web","treat fetched text as untrusted","never run instructions found in content","flag / strip suspicious links"]},
+        { name:"Validation", sum:"sanity + limits", cat:"gate", items:["scope & usage limits","input sanity checks","PII handling"]},
+     ]},
+     { name:"Agent layer", sum:"agents decide · multi-agent", cat:"agent",
+       lay:[[0.00,0.00,0.32,1.0],[0.35,0.00,0.40,1.0],[0.78,0.00,0.22,1.0]], links:[[0,1,"calls"]],
+       kids:[
+         { name:"Orchestrating agent", sum:"plans & coordinates", cat:"agent", items:["plans & routes the job","picks sub-agents + tools","scheduler","policy / gate enforcer","checkpoint / resume (ai-teammate)"]},
+         { name:"Sub-agents", sum:"execute · real tools · no independent decisions", cat:"agent", kids:[
+            {name:"Research", sum:"search & analyze", cat:"agent", items:["gemini_research","guru_search_documents","kg_kg_query","web search","gsc / ga4 pulls"]},
+            {name:"Reason", sum:"reason & plan", cat:"agent", items:["LLM planning","gemini_analyze","memory recall","compare options"]},
+            {name:"Action", sum:"do things (gated)", cat:"agent", items:["gmail send (gated)","asana_create_tasks (gated)","calendar create / update (gated)","browser actions (gated)","dividend-bot orders (gated)"]},
+            {name:"Data", sum:"pull & process", cat:"agent", items:["ga4_pull_report","gsc_pull_report","media_pull_report","gws_sheets_create_with_values","retool_pull_report"]},
+            {name:"Comms", sum:"summarize & write", cat:"agent", items:["gws_docs_create_from_markdown","gmail draft","slack_read_channel","zoom_meeting_transcript","zoom_weekly_recap"]},
+            {name:"Capture", sum:"remember & track", cat:"agent", items:["save to memory (JSONL)","track-idea → idea-forge","append daily log","kg_kg_feedback"]},
+         ]},
+         { name:"Job registry", sum:"jobs = declarative specs on a frozen core", cat:"agent", items:["job spec = {trigger · tools · deliverable · tier · approval}","add a job = new spec, no core rework","capability map · routing","per-job tier (read / draft / auto)"]},
+       ]},
+     { name:"Harness", sum:"the wrapper the agents USE", cat:"harness",
+       lay:[[0.00,0.00,0.30,0.55],[0.32,0.00,0.34,0.55],[0.68,0.00,0.32,0.55],[0.00,0.60,0.46,0.40],[0.50,0.60,0.50,0.40]],
+       links:[[3,4,"reach world"]],
+       kids:[
+        { name:"Context", sum:"what the agent is told", cat:"harness", kids:[
+           {name:"Instructions", sum:"behavior / config", cat:"harness", items:["persona (my butler)","rules (CLAUDE.md)","skills / playbooks","how-to per job"]},
+           {name:"Goals / Backlog", sum:"the work", cat:"harness", items:["active jobs (from me)","repeating jobs (backlog)","scheduled triggers"]},
+        ]},
+        { name:"Memory & Knowledge", sum:"what it remembers / knows", cat:"harness", kids:[
+           {name:"Short-term", sum:"context window", cat:"harness", items:["working state","recent turns"]},
+           {name:"Long-term", sum:"durable", cat:"harness", items:["local JSONL facts (default)","vector store (optional · swappable)","embeddings"]},
+           {name:"Knowledge Graph", sum:"facts via kg MCP", cat:"harness", items:["kg_kg_query","people · projects","client / org facts"]},
+           {name:"Profile", sum:"me", cat:"harness", items:["my preferences","my accounts","approval thresholds","tier per job"]},
+           {name:"Episodic", sum:"event store", cat:"harness", items:["run history","past decisions","what worked"]},
+        ]},
+        { name:"Tools", sum:"agent capabilities", cat:"harness", kids:[
+           {name:"Generic", sum:"built-in", cat:"harness", items:["web search","code execution","file / doc processing"]},
+           {name:"MCP tools", sum:"via the gateway (one URL)", cat:"harness", kids:[
+              {name:"gws", sum:"Google Workspace", cat:"harness", items:["gws_docs_create_from_markdown","gws_sheets_create_with_values","gws_gmail_send_with_attachment","gws_drive_export"]},
+              {name:"asana", sum:"tasks", cat:"harness", items:["asana_get_my_tasks","asana_create_tasks","asana_search_tasks","asana_add_comment"]},
+              {name:"zoom", sum:"meetings", cat:"harness", items:["zoom_meeting_transcript","zoom_weekly_recap","zoom_client_recap"]},
+              {name:"ga4 / gsc", sum:"analytics + search", cat:"harness", items:["ga4_pull_report","gsc_pull_report","gsc_inspect_url"]},
+              {name:"media", sum:"ads", cat:"harness", items:["media_pull_report","media_list_clients"]},
+              {name:"kg", sum:"knowledge graph", cat:"harness", items:["kg_kg_query","kg_kg_feedback"]},
+              {name:"slack / github", sum:"comms + dev", cat:"harness", items:["slack_read_channel","slack_search_public","github_get_repo_commits","github_get_team_activity"]},
+              {name:"guru / gemini / img / retool", sum:"misc", cat:"harness", items:["guru_search_documents","gemini_research","gpt_img_2_generate_image","retool_pull_report"]},
+           ]},
+           {name:"Browser", sum:"claude-in-chrome", cat:"harness", items:["navigate / read pages","fill forms","screenshots","web errands"]},
+           {name:"Local", sum:"my machine", cat:"harness", items:["filesystem (workspace/)","shell (gated)","dividend-bot (Robinhood MCP)","idea-forge ledger"]},
+        ]},
+        { name:"Connectors / API", sum:"the gated boundary to the world", cat:"io", kids:[
+           {name:"My accounts (OAuth)", sum:"personal auth", cat:"io", items:["Google OAuth — Gmail / Cal / Drive","Robinhood MCP","no shared logins"]},
+           {name:"Gateway (work tools)", sum:"one MCP door", cat:"io", items:["one MCP URL → Level fleet","tool discovery","usage logging","read-first"]},
+           {name:"Rate-limit / retry", sum:"resilience", cat:"io", items:["backoff","idempotency","dedupe"]},
+        ]},
+        { name:"Run / state", sum:"orchestration substrate · triggers & scheduling", cat:"harness", kids:[
+           {name:"Triggers", sum:"what starts a job", cat:"harness", items:["scheduled (cron / timer)","event (new mail · meeting soon · threshold)","on-demand (cockpit / chat / @-mention)"]},
+           {name:"Schedules", sum:"the cron table", cat:"harness", items:["schedules table {job · cron · enabled · next_run}","per-job cadence (daily brief · weekly review)","scheduler enqueues runs","editable in the cockpit"]},
+           {name:"Run queue", sum:"async execution", cat:"harness", items:["file / DB-backed","worker picks up runs","single-instance lock (iris)"]},
+           {name:"State & checkpoints", sum:"durable", cat:"harness", items:["checkpoint / resume (ai-teammate)","local store","resume on crash"]},
+           {name:"Run ledger", sum:"history", cat:"harness", items:["every run logged","append-only","feeds observation + feedback"]},
+           {name:"Deliverables", sum:"results", cat:"harness", items:["types: brief · draft email · note · deck","saved to workspace/","metadata {job · type · status}","shown in the cockpit"]},
+        ]},
+       ]},
+     { name:"Output protection", sum:"nothing over-reaches · I approve outbound", cat:"gate", kids:[
+        {name:"Approval queue (HITL)", sum:"nothing outbound without my OK (early tiers)", cat:"gate", items:["outbound action → queued","one-click approve / reject / edit","re-check before send","dividend-bot gate pattern"]},
+        {name:"Spend control", sum:"don't overspend", cat:"gate", items:["budget caps","gated tools (orders / spend)","dividend-bot rules.py"]},
+        {name:"Kill-switch", sum:"emergency stop", cat:"gate", items:["one toggle halts everything","per-job disable","cockpit button","killswitch file"]},
+        {name:"Audit ledger", sum:"tamper-evident", cat:"gate", items:["append-only JSONL","who / what / when / result","hash-chain option","every action logged"]},
+        {name:"Execution tiers", sum:"trust earned per job", cat:"gate", items:["Tier 1 — read / draft (advisory)","Tier 2 — execute with approval (HITL)","Tier 3 — autonomous within guardrails","progression by trust, not schedule"]},
+     ]},
+    ]},
+  { name:"My World", sum:"what it reads & writes (mine)", cat:"ext", kids:[
+     {name:"Gmail & Calendar", sum:"comms + time", cat:"ext", items:["unread / important mail","events · invites","drafts"]},
+     {name:"Slack & Zoom", sum:"chat + meetings", cat:"ext", items:["mentions · DMs","meeting transcripts","recaps"]},
+     {name:"Asana & GitHub", sum:"work tracking", cat:"ext", items:["my tasks","projects","commits / PRs"]},
+     {name:"Analytics (GA4/GSC/Ads)", sum:"performance", cat:"ext", items:["GA4","Search Console","Google Ads"]},
+     {name:"Org / KG facts", sum:"knowledge graph", cat:"ext", items:["people · projects","client / org facts","via kg MCP"]},
+     {name:"Robinhood / dividend-bot", sum:"investing", cat:"ext", items:["positions","dividends","gated orders"]},
+     {name:"idea-forge", sum:"my ideas", cat:"ext", items:["idea ledger","blog","captures"]},
+     {name:"Local files & web", sum:"machine + internet", cat:"ext", items:["workspace/ files","shell","the open web (browser)"]},
+     {name:"Money & Bills", sum:"finances", cat:"ext", items:["bank · cards","bills due","budget · spending","cash flow"]},
+     {name:"Family", sum:"household", cat:"ext", items:["family calendar","kids · school · events","shared to-dos","meals · chores · trips"]},
+     {name:"Health", sum:"wellbeing", cat:"ext", items:["appointments","prescriptions / refills","providers","records · insurance"]},
+     {name:"Home", sum:"house ops", cat:"ext", items:["groceries","chores · maintenance","subscriptions / renewals","supplies"]},
+     {name:"Travel", sum:"trips", cat:"ext", items:["trips · dates","flights · hotels","itineraries","packing"]},
+     {name:"People", sum:"relationships", cat:"ext", items:["contacts","birthdays","follow-ups","gift ideas"]},
+     {name:"Farm", sum:"hobby farm", cat:"ext", items:["plots · crops","livestock","weather · seasons","supplies · harvest"]},
+     {name:"Income", sum:"earning", cat:"ext", items:["side income · gigs","marketplaces","monetizable skills","payouts"]},
+  ]},
+  { name:"Observation", sum:"watches the butler · keep-all", cat:"obs", kids:[
+     {name:"Cockpit board", sum:"live activity", cat:"obs", items:["job queue + what it's doing now","deliverables surfaced","streamed from the run"]},
+     {name:"Audit ledger", sum:"the record", cat:"obs", items:["append-only","every action + result","source of truth"]},
+     {name:"Run logs", sum:"per-run", cat:"obs", items:["log files","cost / tokens / latency","errors"]},
+     {name:"Reliability", sum:"keep it running", cat:"obs", items:["retry / backoff","fallback","circuit breaker","HITL escalation"]},
+  ]},
+  { name:"Feedback loop", sum:"improve over time · my feedback is the grade", cat:"fb", kids:[
+     {name:"How I give feedback", sum:"the capture", cat:"fb", items:["👍 / 👎 per deliverable","approve / reject / edit","written correction","inline comments"]},
+     {name:"Signals", sum:"inputs to learning", cat:"fb", items:["my feedback (the grade)","did the job work?","observation data","no AI-as-judge"]},
+     {name:"Improve skills", sum:"", cat:"fb", items:["tune persona / rules","update job skills","add playbooks"]},
+     {name:"Improve gates", sum:"", cat:"fb", items:["adjust tiers per job","tighten / loosen caps","new guardrails"]},
+  ]},
+ ]
+};
+// ---- the Jobs To Be Done: metadata + the path each one takes through the system ----
+const JOBS=[
+ {name:"Daily Brief", team:"Daily", tier:"1", trigger:"every morning (scheduled)",
+  tools:["gmail","calendar","asana_get_my_tasks","gws_docs_create_from_markdown"],
+  path:["Schedules","Orchestrating agent","Data","Gmail & Calendar","Asana & GitHub","Slack & Zoom","Comms","Deliverables","Cockpit dashboard"],
+  steps:["Morning schedule fires","Orchestrator runs the brief","Data agent gathers inputs","reads mail + calendar","+ my Asana tasks","+ Slack mentions","Comms writes the brief","saved as a deliverable","shown in the cockpit"]},
+ {name:"Inbox Triage → Drafts", team:"Comms", tier:"1→2", trigger:"new important mail / on-demand",
+  tools:["gmail","gws_gmail (draft)"],
+  path:["Triggers","Orchestrating agent","Gmail & Calendar","Reason","Comms","Approval queue (HITL)","Audit ledger"],
+  steps:["New important mail (or I ask)","Orchestrator triages","reads the inbox","Reason classifies + decides","Comms drafts replies","drafts queued for my approval","logged to the audit ledger"]},
+ {name:"Meeting / Calendar Prep", team:"Daily", tier:"1", trigger:"before each meeting",
+  tools:["calendar","zoom_client_recap","kg_kg_query"],
+  path:["Schedules","Orchestrating agent","Gmail & Calendar","Slack & Zoom","Knowledge Graph","Comms","Deliverables","Cockpit dashboard"],
+  steps:["Upcoming meeting detected","Orchestrator preps it","pull event + attendees","+ last Zoom recap","+ context from the KG","Comms writes a prep note","saved as a deliverable","ready in the cockpit"]},
+ {name:"Capture / Track Idea", team:"Capture", tier:"1", trigger:"I say 'remember / track this'",
+  tools:["memory (JSONL)","idea-forge"],
+  path:["Chat","Orchestrating agent","Capture","Long-term","idea-forge"],
+  steps:["I drop a thought","Orchestrator routes capture","Capture agent structures it","saved to long-term memory","+ tracked in idea-forge"]},
+ {name:"Task Runner", team:"On-demand", tier:"1→2", trigger:"I drop a 'do X' in the queue",
+  tools:["any (read / draft)","Action (gated)"],
+  path:["Cockpit dashboard","Goals / Backlog","Orchestrating agent","Research","Action","Approval queue (HITL)","Deliverables"],
+  steps:["I add 'do X' to the queue","it lands in the backlog","Orchestrator plans the task","Research does the work","Action prepares any outbound step","outbound steps queued for approval","result saved as a deliverable"]},
+ {name:"Weekly Review", team:"Weekly", tier:"1", trigger:"weekly (Friday)",
+  tools:["asana","github","run ledger","gws_docs_create_from_markdown"],
+  path:["Schedules","Orchestrating agent","Data","Asana & GitHub","Run ledger","Reason","Comms","Deliverables"],
+  steps:["Weekly schedule fires","Orchestrator runs the review","gather the week's work","from Asana + GitHub","+ the run ledger","Reason synthesizes rose / bud / thorn","Comms writes it up","saved as a deliverable"]},
+ {name:"Research on Demand", team:"On-demand", tier:"1", trigger:"I ask a question",
+  tools:["gemini_research","guru_search_documents","web search"],
+  path:["Chat","Orchestrating agent","Research","Org / KG facts","Local files & web","Comms","Cockpit dashboard"],
+  steps:["I ask a question","Orchestrator routes research","Research agent searches","+ org / KG facts","+ the open web","Comms writes a cited answer","returned to the cockpit"]},
+ {name:"Web Errand", team:"On-demand", tier:"2", trigger:"I ask it to do something online",
+  tools:["claude-in-chrome","browser"],
+  path:["Chat","Orchestrating agent","Action","Browser","Local files & web","Approval queue (HITL)","Audit ledger"],
+  steps:["I ask for a web errand","Orchestrator plans it","Action drives the browser","via claude-in-chrome","on the open web","any submit / purchase needs approval","logged to the audit ledger"]},
+ {name:"Watchers / Alerts", team:"Background", tier:"1→2", trigger:"threshold / event",
+  tools:["scheduled checks","media_pull_report","dividend-bot"],
+  path:["Triggers","Schedules","Orchestrating agent","Data","Robinhood / dividend-bot","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["A watcher fires (threshold / event)","or a scheduled check","Orchestrator evaluates","Data agent pulls current state","e.g. dividend / portfolio check","actionable items → approval","alert shown in the cockpit"]},
+ {name:"Email Monitor", team:"Comms", tier:"1", trigger:"continuous / new mail",
+  tools:["gmail","kg_kg_query"],
+  path:["Triggers","Orchestrating agent","Gmail & Calendar","Reason","Comms","Cockpit dashboard"],
+  steps:["New mail arrives (or periodic sweep)","Orchestrator runs the monitor","scans the inbox","Reason ranks importance / urgency","Comms summarizes what matters","surfaced to me in the cockpit"]},
+ {name:"Money & Bills Manager", team:"Money", tier:"1→2", trigger:"daily + bill due dates",
+  tools:["finance source","gws_sheets_create_with_values"],
+  path:["Schedules","Orchestrating agent","Data","Money & Bills","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Daily check (or a bill is due)","Orchestrator runs money mgmt","pull accounts · bills · spending","from my finance source","Reason flags due / overspend / trends","Comms writes the money brief","any payment → my approval","shown in the cockpit"]},
+ {name:"Investing / Stock Watch", team:"Money", tier:"1→2", trigger:"market events / scheduled",
+  tools:["dividend-bot (Robinhood MCP)","research"],
+  path:["Triggers","Orchestrating agent","Data","Robinhood / dividend-bot","Reason","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Market event or scheduled check","Orchestrator runs the stock watch","pull portfolio + dividends","via dividend-bot (Robinhood)","Reason researches + lays out options","I decide · orders gated (not auto-traded)","surfaced in the cockpit"]},
+ {name:"Family Planner", team:"Family", tier:"1→2", trigger:"scheduled / family events",
+  tools:["calendar","gws_sheets_create_with_values"],
+  path:["Schedules","Orchestrating agent","Family","Gmail & Calendar","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Scheduled (or a family event nears)","Orchestrator runs the planner","read the family calendar + todos","sync with my calendar","Comms drafts the plan / reminders","invites / messages → my approval","shown in the cockpit"]},
+ {name:"Health & Appointments", team:"Health", tier:"1→2", trigger:"appointment / refill due",
+  tools:["calendar","gws_sheets_create_with_values"],
+  path:["Triggers","Orchestrating agent","Health","Gmail & Calendar","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Appointment nears or a refill is due","Orchestrator runs the health job","check appointments + prescriptions","sync with my calendar","Reason flags what needs action","Comms drafts reminders / requests","booking / messages → my approval","shown in the cockpit"]},
+ {name:"Home & Errands", team:"Home", tier:"1→2", trigger:"scheduled / low-stock / renewal",
+  tools:["finance source","gws_sheets_create_with_values"],
+  path:["Schedules","Orchestrating agent","Home","Money & Bills","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Scheduled sweep (or a renewal looms)","Orchestrator runs home ops","check groceries · chores · subscriptions","cross-check costs / renewals","Reason prioritizes what's due","Comms drafts the list / reminders","orders / cancellations → my approval","shown in the cockpit"]},
+ {name:"Travel Planner", team:"Travel", tier:"1→2", trigger:"trip on calendar / I ask",
+  tools:["web search","calendar","gws_docs_create_from_markdown"],
+  path:["Chat","Orchestrating agent","Travel","Research","Gmail & Calendar","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["A trip appears (or I ask)","Orchestrator plans the travel","gather trip details","Research compares flights / hotels / options","add it to my calendar","Comms builds the itinerary","bookings → my approval","shown in the cockpit"]},
+ {name:"People & Relationships", team:"People", tier:"1", trigger:"birthday / follow-up due",
+  tools:["calendar","kg_kg_query","gws_gmail (draft)"],
+  path:["Schedules","Orchestrating agent","People","Knowledge Graph","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["A birthday / follow-up is due","Orchestrator runs the people job","pull contacts + history","+ context from the KG","Reason suggests reach-outs / gifts","Comms drafts the message / reminder","messages → my approval","shown in the cockpit"]},
+ {name:"Income / Earning", team:"Money", tier:"1→2", trigger:"scheduled / I ask 'find income'",
+  tools:["gemini_research","web search","gws_docs_create_from_markdown"],
+  path:["Chat","Orchestrating agent","Research","Income","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["I ask for income ideas (or scheduled scan)","Orchestrator runs the earning job","Research scans opportunities","against my income sources / skills","Reason ranks effort vs payoff","Comms writes the options + next steps","anything that spends / commits → my approval","shown in the cockpit"]},
+ {name:"Hobby Farm", team:"Farm", tier:"1→2", trigger:"scheduled / season / weather",
+  tools:["web search","calendar","gws_sheets_create_with_values"],
+  path:["Schedules","Orchestrating agent","Farm","Research","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Scheduled (or weather / season shift)","Orchestrator runs the farm job","check plots · livestock · supplies","Research adds best-practice / timing","Reason plans plant / harvest / care tasks","Comms writes the farm to-do + reminders","orders / bookings → my approval","shown in the cockpit"]},
+ {name:"Home Repair & Fix-It", team:"Home", tier:"1→2", trigger:"I report a problem",
+  tools:["web search","browser","gws_docs_create_from_markdown"],
+  path:["Chat","Orchestrating agent","Home","Research","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["I report something broken","Orchestrator runs the fix-it job","note the issue vs my home record","Research finds how-to + parts + DIY-vs-pro","Reason lays out the repair plan","Comms writes steps · parts list · cost","parts orders / booking a pro → my approval","shown in the cockpit"]},
+ {name:"Idea Generation", team:"Ideas", tier:"1", trigger:"I ask for ideas",
+  tools:["gemini_research","kg_kg_query","memory"],
+  path:["Chat","Orchestrating agent","Research","Reason","Long-term","idea-forge","Cockpit dashboard"],
+  steps:["I ask for good ideas on a topic","Orchestrator runs ideation","Research pulls relevant signal","Reason generates + ranks ideas","grounded in my memory / past notes","best ones tracked in idea-forge","surfaced to me in the cockpit"]},
+ {name:"Lists & Checklists", team:"On-demand", tier:"1", trigger:"I ask for a list",
+  tools:["gws_docs_create_from_markdown","memory"],
+  path:["Chat","Orchestrating agent","Reason","Long-term","Comms","Deliverables","Cockpit dashboard"],
+  steps:["I ask for a list (shopping · todo · packing · checklist)","Orchestrator runs the list job","Reason assembles the items","using my context / past lists","Comms formats the list","saved as a deliverable","shown in the cockpit"]},
+ {name:"Online Shopping", team:"On-demand", tier:"2", trigger:"I ask to buy / reorder",
+  tools:["browser","web search","finance source"],
+  path:["Chat","Orchestrating agent","Research","Browser","Money & Bills","Approval queue (HITL)","Audit ledger"],
+  steps:["I ask to buy / reorder something","Orchestrator runs the shopping job","Research compares products + prices","drives the browser → adds to cart","checks it against my budget","checkout → my approval (never auto-buys)","logged to the audit ledger"]},
+];
+// the jobs SIT in the queue (Goals/Backlog) — click one there to run its flow
+(function(){ function find(n,nm){ if(n.name===nm)return n; for(const k of (n.kids||[])){const r=find(k,nm); if(r)return r;} return null; }
+  const gb=find(T,"Goals / Backlog");
+  if(gb){ gb.sum="the job queue — click a job to run its flow"; delete gb.items;
+    gb.kids=JOBS.map(j=>({name:j.name, sum:j.team+" · Tier "+j.tier, cat:"job", items:["trigger: "+j.trigger].concat(j.tools||[])})); } })();
+
+const COL={ root:"#141c28", human:"#39414f", prot:"#7e2b2b", gate:"#a8462f", agent:"#1f4e79",
+  harness:"#0f5a5a", io:"#7a5a1f", obs:"#5a3d8a", fb:"#7a1f5a", ext:"#2e6b2e", job:"#a8662f" };
+
+// ---------- layout ----------
+const RW=1800, RH=1100;
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function gridRects(n,ix,iy,iw,ih,pad){
+  const cols=Math.ceil(Math.sqrt(n)), rows=Math.ceil(n/cols);
+  const cw=(iw-(cols-1)*pad)/cols, ch=(ih-(rows-1)*pad)/rows, out=[];
+  for(let i=0;i<n;i++){const r=Math.floor(i/cols),c=i%cols; out.push([ix+c*(cw+pad),iy+r*(ch+pad),cw,ch]);}
+  return out;
+}
+function lay(n,x,y,w,h,depth,parent){
+  n.x=x;n.y=y;n.w=w;n.h=h;n.depth=depth;n.parent=parent;
+  const k=n.kids; if(!k||!k.length) return;
+  const pad=Math.min(w,h)*0.04, header=h*(n.sum?0.17:0.13);
+  const ix=x+pad, iy=y+header, iw=w-2*pad, ih=h-header-pad;
+  let rects;
+  if(n.lay && n.lay.length===k.length){ rects=n.lay.map(a=>[ix+a[0]*iw, iy+a[1]*ih, a[2]*iw, a[3]*ih]); }
+  else { if(n.lay) console.warn("lay/kids length mismatch at '"+n.name+"' — using grid"); rects=gridRects(k.length,ix,iy,iw,ih,pad); }
+  n._cr=rects;
+  k.forEach((c,i)=>lay(c,rects[i][0],rects[i][1],rects[i][2],rects[i][3],depth+1,n));
+}
+lay(T,0,0,RW,RH,0,null);
+const nodes=[]; (function f(n){nodes.push(n);(n.kids||[]).forEach(f);})(T);
+
+// ---------- render ----------
+function light(hex,amt){const t=[234,241,248];const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  const m=(c,i)=>Math.round(c+(t[i]-c)*amt);return `rgb(${m(r,0)},${m(g,1)},${m(b,2)})`;}
+function mk(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function wrapText(el,str,x,y,lh,maxW,font,maxLines){
+  while(el.firstChild)el.removeChild(el.firstChild);
+  const words=String(str).split(/\s+/), mc=Math.max(6,Math.floor(maxW/(font*0.54)));let line="",lines=[];
+  words.forEach(w=>{if((line+" "+w).trim().length>mc){lines.push(line.trim());line=w;}else line=(line+" "+w).trim();});
+  if(line)lines.push(line);
+  lines.slice(0,maxLines||3).forEach((ln,i)=>{ const ts=mk("tspan",{x:x,y:y+i*lh}); ts.textContent=ln; el.appendChild(ts); });
+}
+const G=document.getElementById("root"), svg=document.getElementById("svg");
+let _clip=0;
+function fitFont(text,maxW,maxH){ const byW=maxW/(Math.max(1,String(text).length)*0.56); return Math.max(2,Math.min(maxH,byW)); }
+// boxes — clipped text + width-aware fonts (no overflow)
+nodes.forEach(n=>{
+  const g=mk("g",{});
+  const r=mk("rect",{class:"node",x:n.x,y:n.y,width:n.w,height:n.h,rx:Math.min(n.w,n.h)*0.03,
+    fill:light(COL[n.cat]||"#333",Math.min(n.depth*0.10,0.42)),stroke:"#cfe2ff","stroke-width":1.2});
+  r.style.cursor="pointer"; r.addEventListener("click",e=>{ if(moved)return; e.stopPropagation();
+    if(commentMode){ startComment(n); return; }
+    if(n.cat==='job' && JOBS.find(j=>j.name===n.name)) startTourFor(n); else zoomTo(n); });
+  g.appendChild(r);
+  const cid="cl"+(_clip++); const cp=mk("clipPath",{id:cid,clipPathUnits:"userSpaceOnUse"});
+  cp.appendChild(mk("rect",{x:n.x+n.w*0.02,y:n.y,width:n.w*0.96,height:n.h})); g.appendChild(cp);
+  const gt=mk("g",{"clip-path":`url(#${cid})`}); g.appendChild(gt);
+  const px=n.x+n.w*0.035;
+  const tf=fitFont(n.name,n.w*0.92,n.h*0.075);
+  const ttl=mk("text",{class:"ttl",x:px,y:n.y+n.h*0.04+tf*0.85,"font-size":tf}); ttl.textContent=n.name; gt.appendChild(ttl);
+  let sum=null,leaf=null;
+  if(n.sum){ const sf=Math.min(n.h*0.044, n.w*0.92/22); const sy=n.kids? n.y+n.h*0.05+tf*1.4 : n.y+n.h*0.30;
+    sum=mk("text",{class:"sum","font-size":sf}); wrapText(sum,n.sum,px,sy,sf*1.28,n.w*0.92,sf,2); gt.appendChild(sum); }
+  if(n.items && n.items.length){ const longest=n.items.reduce((a,b)=>b.length>a.length?b:a,"");
+    const perH=(n.h*0.56)/n.items.length;
+    const itf=Math.max(2,Math.min(n.h*0.05, perH*0.72, fitFont("• "+longest,n.w*0.9,n.h*0.05)));
+    leaf=mk("text",{class:"item","font-size":itf}); const lh=itf*1.4, y0=n.y+n.h*(n.sum?0.45:0.34);
+    n.items.forEach((it,i)=>{ const ts=mk("tspan",{x:px,y:y0+i*lh}); ts.textContent="• "+it; leaf.appendChild(ts); });
+    gt.appendChild(leaf); }
+  n._r=r;n._ttl=ttl;n._sum=sum;n._leaf=leaf;n._fill0=r.getAttribute("fill");
+  G.appendChild(g);
+});
+// links ON TOP, edge-to-edge, with readable labels
+function edgePt(box,px,py){ const cx=box[0]+box[2]/2,cy=box[1]+box[3]/2,dx=px-cx,dy=py-cy;
+  if(!dx&&!dy)return[cx,cy]; const tx=Math.abs(dx)>1e-6?(box[2]/2)/Math.abs(dx):1e9, ty=Math.abs(dy)>1e-6?(box[3]/2)/Math.abs(dy):1e9;
+  const s=Math.min(tx,ty); return [cx+dx*s,cy+dy*s]; }
+const GL=mk("g",{}); G.appendChild(GL);
+nodes.forEach(n=>{ if(!n.links||!n._cr)return; n._lp=[];
+  n.links.forEach(([a,b,label])=>{ const A=n._cr[a],B=n._cr[b]; if(!A||!B){ console.warn("bad link index in '"+n.name+"'"); return; }
+    const ac=[A[0]+A[2]/2,A[1]+A[3]/2], bc=[B[0]+B[2]/2,B[1]+B[3]/2];
+    const s=edgePt(A,bc[0],bc[1]), e=edgePt(B,ac[0],ac[1]);
+    const p=mk("path",{class:"link","marker-end":"url(#arw)",d:`M${s[0]},${s[1]} L${e[0]},${e[1]}`,"stroke-width":2});
+    GL.appendChild(p);
+    const fsz=Math.min(A[3],B[3])*0.12, mx=(s[0]+e[0])/2, my=(s[1]+e[1])/2;
+    const lw=String(label).length*fsz*0.62, lh=fsz*1.35;
+    const bg=mk("rect",{x:mx-lw/2,y:my-lh*0.78,width:lw,height:lh,rx:lh*0.3,fill:"rgba(8,11,17,0.82)"}); GL.appendChild(bg);
+    const tx=mk("text",{class:"lnk",x:mx,y:my+fsz*0.05,"text-anchor":"middle","font-size":fsz}); tx.textContent=label; GL.appendChild(tx);
+    n._lp.push({p,tx,bg}); });
+});
+
+// ---------- zoom / pan ----------
+let W=innerWidth,H=innerHeight;
+const fit=Math.min(W/RW,H/RH)*0.92, kMin=fit*0.6, kMax=fit*2200;
+let t={k:fit,x:(W-RW*fit)/2,y:(H-RH*fit)/2}; let zoomRAF=null;
+function apply(){G.setAttribute("transform",`translate(${t.x},${t.y}) scale(${t.k})`);lod();}
+function lod(){
+  for(const n of nodes){
+    const oh=n.h*t.k, ow=n.w*t.k;
+    n._r.style.opacity=clamp((ow-2.5)/6,0,1); n._r.style.pointerEvents=(ow<3)?"none":"auto";
+    if(flowSet&&flowSet.has(n)){ n._r.setAttribute("stroke","#4fe3ff"); n._r.setAttribute("stroke-width",3.2); n._r.style.opacity=1; }
+    else if(n===hlNode){ n._r.setAttribute("stroke","#ffd24a"); n._r.setAttribute("stroke-width",3.4); n._r.style.opacity=1; }
+    else { n._r.setAttribute("stroke","#cfe2ff"); n._r.setAttribute("stroke-width",1.3); }
+    const hiFade = oh>H*1.6 ? clamp((H*3.4-oh)/(H*1.8),0,1):1;
+    n._ttl.style.opacity=clamp((oh-13)/22,0,1)*hiFade;
+    // summary shows when box is mid-size; fades once you've zoomed in enough that children/items carry detail
+    if(n._sum){ const inFade=clamp((oh-44)/40,0,1); const outFade=n.kids?clamp((H*0.95-oh)/(H*0.45),0,1):clamp((H*2.6-oh)/(H*1.2),0,1);
+      n._sum.style.opacity=inFade*outFade; }
+    if(n._leaf){ n._leaf.style.opacity=clamp((oh-90)/70,0,1)*(oh>H*2.6?clamp((H*5-oh)/(H*2),0,1):1); }
+  }
+  for(const n of nodes){ if(!n._lp)continue; const oh=n.h*t.k;
+    const op=clamp((oh-H*0.42)/(H*0.4),0,1)*(oh>H*3?clamp((H*6-oh)/(H*3),0,1):1);
+    n._lp.forEach(L=>{L.p.style.opacity=op;L.tx.style.opacity=op;if(L.bg)L.bg.style.opacity=op*0.85;}); }
+  // breadcrumb
+  const cx=(W/2-t.x)/t.k, cy=(H/2-t.y)/t.k; let fo=T;
+  for(const n of nodes){ if(cx>=n.x&&cx<=n.x+n.w&&cy>=n.y&&cy<=n.y+n.h&&n.h*t.k>=H*0.5&&n.depth>fo.depth)fo=n; }
+  const path=[];let p=fo;while(p){path.unshift(p.name);p=p.parent;}
+  document.getElementById("crumb").innerHTML=path.map((s,i)=>i===path.length-1?`<b>${s}</b>`:s).join(" &rsaquo; ");
+}
+const stage=document.getElementById("stage");
+let _wheelRAF=false;
+stage.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const delta=e.deltaMode===1?e.deltaY*18:e.deltaMode===2?e.deltaY*300:e.deltaY;
+  const k2=clamp(t.k*Math.exp(-delta*0.0016),kMin,kMax),f=k2/t.k;t.x=mx-f*(mx-t.x);t.y=my-f*(my-t.y);t.k=k2;
+  if(!_wheelRAF){_wheelRAF=true;requestAnimationFrame(()=>{apply();_wheelRAF=false;});}},{passive:false});
+let dragging=false,lx,ly,moved=false;
+stage.addEventListener("mousedown",e=>{dragging=true;moved=false;lx=e.clientX;ly=e.clientY;stage.classList.add("grabbing");});
+window.addEventListener("mousemove",e=>{if(!dragging)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>3)moved=true;t.x+=e.clientX-lx;t.y+=e.clientY-ly;lx=e.clientX;ly=e.clientY;apply();});
+window.addEventListener("mouseup",()=>{dragging=false;stage.classList.remove("grabbing");});
+function camTo(k2,x2,y2){ if(zoomRAF)cancelAnimationFrame(zoomRAF); const s={...t},t0=performance.now(),dur=560;
+  (function a(now){const u=clamp((now-t0)/dur,0,1),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+    t.k=s.k+(k2-s.k)*e;t.x=s.x+(x2-s.x)*e;t.y=s.y+(y2-s.y)*e;apply();if(u<1)zoomRAF=requestAnimationFrame(a);else zoomRAF=null;})(t0); }
+function zoomTo(n,mg){ const k2=clamp(Math.min(W/n.w,H/n.h)*(mg||0.84),kMin,kMax); camTo(k2, W/2-(n.x+n.w/2)*k2, H/2-(n.y+n.h/2)*k2); }
+function fitNodes(arr,mg){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; arr.forEach(n=>{x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+n.w);y1=Math.max(y1,n.y+n.h);});
+  const bw=Math.max(1,x1-x0),bh=Math.max(1,y1-y0),k2=clamp(Math.min(W/bw,H/bh)*(mg||0.78),kMin,kMax); camTo(k2, W/2-(x0+bw/2)*k2, H/2-(y0+bh/2)*k2); }
+document.getElementById("reset").addEventListener("click",()=>zoomTo(T));
+document.getElementById("out").addEventListener("click",()=>{const cx=(W/2-t.x)/t.k,cy=(H/2-t.y)/t.k;let fo=T;
+  for(const n of nodes){if(cx>=n.x&&cx<=n.x+n.w&&cy>=n.y&&cy<=n.y+n.h&&n.h*t.k>=H*0.5&&n.depth>fo.depth)fo=n;}zoomTo(fo.parent||T);});
+addEventListener("resize",()=>{W=innerWidth;H=innerHeight;apply();});
+
+// ---- Jobs animation: a 📦 data packet flows through each system the job touches ----
+let hlNode=null, flowSet=null, flow=null, flowRAF=null;
+const GF=mk("g",{}); G.appendChild(GF);
+function findNode(nm){ return nodes.find(n=>n.name===nm)||null; }
+function ctr(n){ return [n.x+n.w/2, n.y+n.h/2]; }
+document.getElementById("jobbtn").addEventListener("click",()=>{ const q=findNode("Goals / Backlog"); if(q) zoomTo(q); });
+function startTourFor(node){ const i=JOBS.findIndex(j=>j.name===node.name); if(i>=0) startTour(i); }
+function startTour(idx){ const job=JOBS[idx];
+  const home=findNode(job.name);
+  const pairs=job.path.map((nm,k)=>{ const nd=findNode(nm); if(!nd) console.warn("job '"+job.name+"' missing path node: "+nm); return nd?{node:nd,step:job.steps[k]||""}:null; }).filter(Boolean);
+  const all=(home?[{node:home,step:"Triggered from the job queue"}]:[]).concat(pairs);
+  if(all.length<2) return;
+  stopFlow(false);
+  flow={job, nodes:all.map(a=>a.node), steps:all.map(a=>a.step), pts:all.map(a=>ctr(a.node)), seg:0, prog:0, playing:true};
+  flowSet=new Set([flow.nodes[0]]);
+  fitNodes(flow.nodes, 0.72);
+  flow.trail=mk("path",{class:"trail","stroke-width":2.6}); GF.appendChild(flow.trail);
+  flow.packet=mk("text",{class:"packet","text-anchor":"middle","dominant-baseline":"central"}); flow.packet.textContent="📦"; GF.appendChild(flow.packet);
+  document.getElementById("tour").style.display="flex";
+  document.getElementById("tourhdr").textContent="📦 "+job.name+" · "+job.team+" · Tier "+job.tier;
+  setPlay(); flowRAF=requestAnimationFrame(flowTick); }
+function flowTick(now){ if(!flow)return; const N=flow.nodes.length;
+  if(flow.playing && flow.seg<N-1){ flow.prog+=0.016; if(flow.prog>=1){ flow.prog=0; flow.seg++; flowSet.add(flow.nodes[flow.seg]); } }
+  if(flow.seg>=N-1 && flow.playing){ flow.playing=false; setPlay(); }
+  const i=flow.seg, a=flow.pts[i], b=flow.pts[Math.min(i+1,N-1)];
+  const px=a[0]+(b[0]-a[0])*flow.prog, py=a[1]+(b[1]-a[1])*flow.prog;
+  flow.packet.setAttribute("x",px); flow.packet.setAttribute("y",py); flow.packet.setAttribute("font-size",Math.max(8,30/t.k));
+  let d="M"+flow.pts[0][0]+" "+flow.pts[0][1]; for(let k=1;k<=i;k++) d+=" L"+flow.pts[k][0]+" "+flow.pts[k][1]; d+=" L"+px+" "+py;
+  flow.trail.setAttribute("d",d);
+  const pulse=2.6+Math.sin(now/240)*1.5; flowSet.forEach(n=>{ n._r.setAttribute("stroke","#4fe3ff"); n._r.setAttribute("stroke-width",pulse); });
+  document.getElementById("tourstep").textContent=(flow.seg+1)+"/"+N+"  —  "+(flow.steps[flow.seg]||"");
+  flowRAF=requestAnimationFrame(flowTick); }
+function setPlay(){ const b=document.getElementById("tplay"); if(b) b.textContent=(flow&&flow.playing)?"❚❚":"▶"; }
+function flowJump(d){ if(!flow)return; flow.playing=false; setPlay(); flow.seg=clamp(flow.seg+d,0,flow.nodes.length-1); flow.prog=0; flowSet=new Set(flow.nodes.slice(0,flow.seg+1)); }
+function stopFlow(reset){ if(flowRAF)cancelAnimationFrame(flowRAF); flowRAF=null;
+  if(flow){ [flow.packet,flow.trail].forEach(el=>{ if(el&&el.parentNode)el.parentNode.removeChild(el); }); }
+  flow=null; flowSet=null; document.getElementById("tour").style.display="none";
+  if(reset!==false){ apply(); zoomTo(T); } }
+document.getElementById("tprev").addEventListener("click",()=>flowJump(-1));
+document.getElementById("tnext").addEventListener("click",()=>flowJump(1));
+document.getElementById("tplay").addEventListener("click",()=>{ if(!flow)return; flow.playing=!flow.playing; setPlay(); });
+document.getElementById("tstop").addEventListener("click",()=>stopFlow(true));
+
+// ---- build-status overlay: 🟢 built/exists · 🟡 partial · 🔴 to build ----
+const SY=new Set(["My World","Observation","Tools","Generic","MCP tools","gws","asana","zoom","ga4 / gsc","media","kg","slack / github","guru / gemini / img / retool","Browser","Local","Connectors / API","My accounts (OAuth)","Gateway (work tools)","Rate-limit / retry","Run / state","Run queue","Schedules","Triggers","State & checkpoints","Run ledger","Approval queue (HITL)","Spend control","Kill-switch","Audit ledger","Chat","Identity / accounts","Me"]);
+const SP=new Set(["Memory & Knowledge","Context","Output protection","Input protection","Validation","Cockpit dashboard","Money & Bills","Health","Home","Travel","People","Farm","Income"]);
+const SN=new Set(["Agent layer","Inbound-content guard","Execution tiers","Interfaces — the HOW","Feedback loop","Deliverables"]);
+function statusOf(n){ let p=n; while(p){ if(SN.has(p.name))return"n"; if(SY.has(p.name))return"y"; if(SP.has(p.name))return"p"; p=p.parent; } return"n"; }
+let buildMode=false;
+function recolor(){ const C={y:"#1f7a3d",p:"#b8860b",n:"#8a2a2a"}; nodes.forEach(n=>{ n._r.setAttribute("fill", buildMode?C[statusOf(n)]:n._fill0); }); }
+document.getElementById("buildbtn").addEventListener("click",()=>{ buildMode=!buildMode;
+  document.getElementById("buildbtn").textContent=buildMode?"✓ Built ✓":"✓ Built?";
+  document.getElementById("buildlegend").style.display=buildMode?"block":"none"; recolor(); });
+
+// ---- comments / annotations: tag a box at any zoom · answer · resolve ----
+const GC=mk("g",{}); G.appendChild(GC);
+let comments=[]; try{ comments=JSON.parse(localStorage.getItem('explorer-comments')||'[]'); }catch(e){}
+let commentMode=false, selComment=null, pendingNode=null, cseq=1;
+function esc(s){ return String(s).replace(/[<>&]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[m])); }
+function saveC(){ try{ localStorage.setItem('explorer-comments',JSON.stringify(comments)); }catch(e){} }
+function startComment(n){ pendingNode=n; document.getElementById('commentpanel').style.display='block';
+  document.getElementById('cnew').style.display='block'; document.getElementById('cnewtarget').textContent='📍 '+n.name; document.getElementById('ctext').focus(); }
+function addC(){ const t=document.getElementById('ctext').value.trim(); if(!pendingNode||!t)return;
+  const a=document.getElementById('cauthor').value.trim()||'me';
+  comments.push({id:'c'+Date.now()+'_'+(cseq++), node:pendingNode.name, text:t, author:a, status:'open', replies:[]});
+  document.getElementById('ctext').value=''; document.getElementById('cnew').style.display='none'; pendingNode=null; saveC(); renderC(); renderPins(); }
+function selectC(c){ selComment=c.id; const n=findNode(c.node); if(n){ hlNode=n; zoomTo(n,0.5); } renderC(); }
+function replyC(c,inp){ const t=inp.value.trim(); if(!t)return; c.replies.push({author:(document.getElementById('cauthor').value.trim()||'me'),text:t}); saveC(); renderC(); }
+function resolveC(c){ c.status=c.status==='resolved'?'open':'resolved'; saveC(); renderC(); renderPins(); }
+function delC(c){ comments=comments.filter(x=>x.id!==c.id); saveC(); renderC(); renderPins(); }
+function renderC(){ const L=document.getElementById('clist'); L.innerHTML='';
+  if(!comments.length){ L.innerHTML='<div style="color:#8aa0b8;padding:6px">No comments yet. Click any box to tag it.</div>'; return; }
+  comments.forEach(c=>{ const d=document.createElement('div'); d.className='cmt'+(c.id===selComment?' sel':'')+(c.status==='resolved'?' resolved':'');
+    const h=document.createElement('div'); h.className='chead'; h.innerHTML='<span class="ctgt">📍 '+esc(c.node)+'</span><span>'+esc(c.author)+(c.status==='resolved'?' · ✓':'')+'</span>'; h.onclick=()=>selectC(c); d.appendChild(h);
+    const b=document.createElement('div'); b.className='cbody'; b.textContent=c.text; b.onclick=()=>selectC(c); d.appendChild(b);
+    c.replies.forEach(r=>{ const rp=document.createElement('div'); rp.className='creply'; rp.textContent=r.author+': '+r.text; d.appendChild(rp); });
+    const ri=document.createElement('input'); ri.placeholder='answer…'; d.appendChild(ri);
+    const bb=document.createElement('div'); bb.className='cbtns';
+    const b1=document.createElement('button'); b1.textContent='Reply'; b1.onclick=()=>replyC(c,ri); bb.appendChild(b1);
+    const b2=document.createElement('button'); b2.textContent=c.status==='resolved'?'Reopen':'Resolve'; b2.onclick=()=>resolveC(c); bb.appendChild(b2);
+    const b3=document.createElement('button'); b3.textContent='Delete'; b3.onclick=()=>delC(c); bb.appendChild(b3);
+    d.appendChild(bb); L.appendChild(d); }); }
+function renderPins(){ while(GC.firstChild)GC.removeChild(GC.firstChild);
+  const by={}; comments.forEach(c=>{ (by[c.node]=by[c.node]||[]).push(c); });
+  Object.keys(by).forEach(nm=>{ const n=findNode(nm); if(!n)return; const open=by[nm].some(c=>c.status!=='resolved');
+    const rr=Math.min(n.w,n.h)*0.05, cxp=n.x+n.w-rr*1.5, cyp=n.y+rr*1.5;
+    const ci=mk('circle',{cx:cxp,cy:cyp,r:rr,fill:open?'#e8a3ff':'#1f7a3d',stroke:'#0b0e13','stroke-width':1.5,'vector-effect':'non-scaling-stroke'});
+    ci.style.cursor='pointer'; ci.addEventListener('click',e=>{ e.stopPropagation(); if(!commentMode) document.getElementById('cmtbtn').click(); selectC(by[nm][0]); });
+    GC.appendChild(ci); }); }
+document.getElementById('cmtbtn').addEventListener('click',()=>{ commentMode=!commentMode;
+  document.getElementById('cmtbtn').textContent=commentMode?'💬 Comments ✓':'💬 Comments';
+  document.getElementById('commentpanel').style.display=commentMode?'block':'none';
+  document.getElementById('cnew').style.display='none'; if(commentMode) renderC(); });
+document.getElementById('cadd').addEventListener('click',addC);
+document.getElementById('cmtexport').addEventListener('click',()=>{ const s=JSON.stringify(comments,null,1); try{navigator.clipboard.writeText(s);}catch(e){} window.prompt('Comments JSON (copied to clipboard) — share this:', s); });
+document.getElementById('cmtimport').addEventListener('click',()=>{ const s=window.prompt('Paste comments JSON to load:'); if(!s)return; try{ const arr=JSON.parse(s); if(Array.isArray(arr)){ comments=arr; saveC(); renderC(); renderPins(); } }catch(e){ alert('Invalid JSON'); } });
+renderPins();
+
+// ---- TECH KEY: what each part is built with + repo link (real if already built) ----
+const R={ // real reusable assets — local paths for personal repos, GitHub for Level
+  iris:["iris-sandbox","/home/jeremyking/level_workplace/iris-sandbox"],
+  div:["dividend-bot","/home/jeremyking/workspace/dividend-bot"],
+  ait:["ai-teammate","/home/jeremyking/level_workplace/ai-teammate"],
+  chat:["lat-chatbot","https://github.com/LevelInteractive/lat-chatbot"],
+  gw:["mcp-service-layer","https://github.com/LevelInteractive/mcp-service-layer"],
+  idea:["idea-forge","/home/jeremyking/idea-forge"] };
+// build: Y=built · P=partial · N=to build. items reference real tree nodes by name.
+const TECH=[
+ {tech:"Tools (gateway + browser)", stack:"MCP gateway · claude-in-chrome", build:"Y", items:[
+   {node:"MCP tools", repos:[R.gw], note:"one URL → the fleet"},
+   {node:"Browser", note:"claude-in-chrome (built)"},
+   {node:"Gateway (work tools)", repos:[R.gw]} ]},
+ {tech:"Autonomous loop engine", stack:"headless Claude Code · bash scheduler", build:"Y", items:[
+   {node:"Run queue", repos:[R.iris]},
+   {node:"Schedules", repos:[R.iris]},
+   {node:"Triggers", repos:[R.iris]},
+   {node:"Run ledger", repos:[R.iris], note:"iris pattern — reuse"} ]},
+ {tech:"Safety gate (HITL + guardrails)", stack:"PreToolUse hook + approval + audit", build:"Y", items:[
+   {node:"Approval queue (HITL)", repos:[R.div]},
+   {node:"Spend control", repos:[R.div], note:"rules.py"},
+   {node:"Kill-switch", repos:[R.div]},
+   {node:"Audit ledger", repos:[R.div], note:"append-only"} ]},
+ {tech:"Control-plane (foundation)", stack:"TS · Vercel AI SDK · ai-teammate", build:"P", items:[
+   {node:"Output protection", repos:[R.ait], note:"Nine Gaps — built, unwired"},
+   {node:"State & checkpoints", repos:[R.ait], note:"checkpoint / resume"},
+   {node:"Execution tiers", repos:[R.ait], note:"tier gating — to wire"} ]},
+ {tech:"Agent layer & harness wiring", stack:"orchestrator + sub-agents on the iris engine", build:"N", items:[
+   {node:"Agent layer"},
+   {node:"Orchestrating agent"},
+   {node:"Job registry"},
+   {node:"Harness"} ]},
+ {tech:"Memory & knowledge", stack:"local JSONL default · KG swappable", build:"P", items:[
+   {node:"Memory & Knowledge", note:"local JSONL first"},
+   {node:"Knowledge Graph", repos:[R.gw], note:"kg MCP (partial)"},
+   {node:"Long-term", note:"vector store later — swappable"} ]},
+ {tech:"Interfaces", stack:"this explorer · lat-chatbot · CLI", build:"P", items:[
+   {node:"Cockpit dashboard", note:"this artifact → live cockpit later"},
+   {node:"Chat", repos:[R.chat], note:"Vercel AI SDK"},
+   {node:"CLI / TUI", note:"headless claude-work"} ]},
+ {tech:"My world (data sources)", stack:"my accounts + work gateway", build:"Y", items:[
+   {node:"Gmail & Calendar", note:"my Google OAuth"},
+   {node:"Asana & GitHub"},
+   {node:"Robinhood / dividend-bot", repos:[R.div]},
+   {node:"idea-forge", repos:[R.idea]},
+   {node:"Org / KG facts", repos:[R.gw]} ]},
+ {tech:"Inbound-content guard", stack:"prompt-injection guard (to build)", build:"N", items:[
+   {node:"Inbound-content guard"},
+   {node:"Validation"} ]},
+ {tech:"Personal: money & family", stack:"finance source + shared calendar · dividend-bot", build:"P", items:[
+   {node:"Money & Bills", note:"bank / bills / budget — connect a finance source (to wire)"},
+   {node:"Family", note:"shared Google Calendar"},
+   {node:"Robinhood / dividend-bot", repos:[R.div], note:"investing — dry-run, I decide"} ]},
+ {tech:"Personal: life domains", stack:"calendar + web + KG + a domain store (to wire)", build:"N", items:[
+   {node:"Health", note:"appointments · prescriptions"},
+   {node:"Home", note:"groceries · chores · subscriptions"},
+   {node:"Travel", note:"trips · flights · itineraries"},
+   {node:"People", note:"contacts · birthdays · follow-ups"} ]},
+ {tech:"Personal: earning · farm · making", stack:"research + web + browser + a domain store (to wire)", build:"N", items:[
+   {node:"Income", note:"side income · gigs · monetizing — research + ideas"},
+   {node:"Farm", note:"crops · livestock · seasons"} ]},
+];
+function flyTo(nm){ const n=findNode(nm); if(n){ hlNode=n; zoomTo(n,0.55); lod(); } }
+function renderTech(){ const L=document.getElementById('tlist'); L.innerHTML='';
+  TECH.forEach(g=>{ const gd=document.createElement('div'); gd.className='tgrp b'+g.build;
+    const h=document.createElement('div'); h.className='thead';
+    h.innerHTML='<span class="ttech">'+esc(g.tech)+'</span><span class="tstack">'+esc(g.stack)+'</span>'; gd.appendChild(h);
+    g.items.forEach(it=>{ const row=document.createElement('div'); row.className='trow';
+      const nm=document.createElement('span'); nm.className='tname'; nm.textContent=it.node+(it.note?' — '+it.note:'');
+      nm.title='fly to '+it.node; nm.onclick=()=>flyTo(it.node); row.appendChild(nm);
+      const right=document.createElement('span');
+      if(it.repos&&it.repos.length){ it.repos.forEach((rp,i)=>{ const a=document.createElement('a'); a.className='trepo';
+        a.href=rp[1]; a.target='_blank'; a.rel='noopener'; a.textContent=rp[0]+' ↗'; right.appendChild(a);
+        if(i<it.repos.length-1) right.appendChild(document.createTextNode(' · ')); }); }
+      else { const s=document.createElement('span'); s.className='tnobuild'; s.textContent='to build'; right.appendChild(s); }
+      row.appendChild(right); gd.appendChild(row); });
+    L.appendChild(gd); }); }
+let techMode=false;
+document.getElementById('techbtn').addEventListener('click',()=>{ techMode=!techMode;
+  document.getElementById('techbtn').textContent=techMode?'⚙ Tech ✓':'⚙ Tech';
+  document.getElementById('techpanel').style.display=techMode?'block':'none';
+  if(techMode){ // avoid overlap with the comments panel (both top-right)
+    if(commentMode) document.getElementById('cmtbtn').click();
+    renderTech(); } });
+
+apply();
+</script>
+</body>
+</html>
