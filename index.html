@@ -142,8 +142,8 @@ const T = {
      { name:"Me", sum:"the only requester + approver", cat:"human", items:["requester (just me)","HITL approver","reviewer / corrector"]},
      { name:"Interfaces — the HOW", sum:"cockpit · chat · CLI · Slack · email · voice", cat:"human", kids:[
         { name:"Cockpit dashboard", sum:"primary · THIS explorer becomes the live one", cat:"human", items:["the design artifact (this file)","later: job queue · activity · deliverables","one-click approvals","kill-switch toggle","predefined actions, not free chat"]},
-        { name:"Chat", sum:"conversational (lat-chatbot base)", cat:"human", items:["gateway tools","streaming","interruptible","history sidebar"]},
-        { name:"CLI / TUI", sum:"terminal", cat:"human", items:["headless claude-work runs","scripts","cron-friendly"]},
+        { name:"Chat", sum:"conversational (chat base)", cat:"human", items:["gateway tools","streaming","interruptible","history sidebar"]},
+        { name:"CLI / TUI", sum:"terminal", cat:"human", items:["headless agent CLI runs","scripts","cron-friendly"]},
         { name:"Slack / Text", sum:"notify + act", cat:"human", items:["notify + @-mention","deep links to cockpit","quick commands"]},
         { name:"Email", sum:"async", cat:"human", items:["draft + send (gated)","Gmail","attachments"]},
         { name:"Voice (later)", sum:"future", cat:"human", items:["hands-free capture","read me the brief"]},
@@ -161,7 +161,7 @@ const T = {
      { name:"Agent layer", sum:"agents decide · multi-agent", cat:"agent",
        lay:[[0.00,0.00,0.32,1.0],[0.35,0.00,0.40,1.0],[0.78,0.00,0.22,1.0]], links:[[0,1,"calls"]],
        kids:[
-         { name:"Orchestrating agent", sum:"plans & coordinates", cat:"agent", items:["plans & routes the job","picks sub-agents + tools","scheduler","policy / gate enforcer","checkpoint / resume (ai-teammate)"]},
+         { name:"Orchestrating agent", sum:"plans & coordinates", cat:"agent", items:["plans & routes the job","picks sub-agents + tools","scheduler","policy / gate enforcer","checkpoint / resume"]},
          { name:"Sub-agents", sum:"execute · real tools · no independent decisions", cat:"agent", kids:[
             {name:"Research", sum:"search & analyze", cat:"agent", items:["gemini_research","guru_search_documents","kg_kg_query","web search","gsc / ga4 pulls"]},
             {name:"Reason", sum:"reason & plan", cat:"agent", items:["LLM planning","gemini_analyze","memory recall","compare options"]},
@@ -204,21 +204,21 @@ const T = {
         ]},
         { name:"Connectors / API", sum:"the gated boundary to the world", cat:"io", kids:[
            {name:"My accounts (OAuth)", sum:"personal auth", cat:"io", items:["Google OAuth — Gmail / Cal / Drive","Robinhood MCP","no shared logins"]},
-           {name:"Gateway (work tools)", sum:"one MCP door", cat:"io", items:["one MCP URL → Level fleet","tool discovery","usage logging","read-first"]},
+           {name:"Gateway (work tools)", sum:"one MCP door", cat:"io", items:["one MCP URL → my work tools","tool discovery","usage logging","read-first"]},
            {name:"Rate-limit / retry", sum:"resilience", cat:"io", items:["backoff","idempotency","dedupe"]},
         ]},
         { name:"Run / state", sum:"orchestration substrate · triggers & scheduling", cat:"harness", kids:[
            {name:"Triggers", sum:"what starts a job", cat:"harness", items:["scheduled (cron / timer)","event (new mail · meeting soon · threshold)","on-demand (cockpit / chat / @-mention)"]},
            {name:"Schedules", sum:"the cron table", cat:"harness", items:["schedules table {job · cron · enabled · next_run}","per-job cadence (daily brief · weekly review)","scheduler enqueues runs","editable in the cockpit"]},
            {name:"Run queue", sum:"async execution", cat:"harness", items:["file / DB-backed","worker picks up runs","single-instance lock (iris)"]},
-           {name:"State & checkpoints", sum:"durable", cat:"harness", items:["checkpoint / resume (ai-teammate)","local store","resume on crash"]},
+           {name:"State & checkpoints", sum:"durable", cat:"harness", items:["checkpoint / resume","local store","resume on crash"]},
            {name:"Run ledger", sum:"history", cat:"harness", items:["every run logged","append-only","feeds observation + feedback"]},
            {name:"Deliverables", sum:"results", cat:"harness", items:["types: brief · draft email · note · deck","saved to workspace/","metadata {job · type · status}","shown in the cockpit"]},
         ]},
        ]},
      { name:"Output protection", sum:"nothing over-reaches · I approve outbound", cat:"gate", kids:[
         {name:"Approval queue (HITL)", sum:"nothing outbound without my OK (early tiers)", cat:"gate", items:["outbound action → queued","one-click approve / reject / edit","re-check before send","dividend-bot gate pattern"]},
-        {name:"Spend control", sum:"don't overspend", cat:"gate", items:["budget caps","gated tools (orders / spend)","dividend-bot rules.py"]},
+        {name:"Spend control", sum:"don't overspend", cat:"gate", items:["budget caps","gated tools (orders / spend)","dividend-bot rules engine"]},
         {name:"Kill-switch", sum:"emergency stop", cat:"gate", items:["one toggle halts everything","per-job disable","cockpit button","killswitch file"]},
         {name:"Audit ledger", sum:"tamper-evident", cat:"gate", items:["append-only JSONL","who / what / when / result","hash-chain option","every action logged"]},
         {name:"Execution tiers", sum:"trust earned per job", cat:"gate", items:["Tier 1 — read / draft (advisory)","Tier 2 — execute with approval (HITL)","Tier 3 — autonomous within guardrails","progression by trust, not schedule"]},
@@ -590,34 +590,34 @@ document.getElementById('cmtimport').addEventListener('click',()=>{ const s=wind
 renderPins();
 
 // ---- TECH KEY: what each part is built with + repo link (real if already built) ----
-const R={ // real reusable assets — local paths for personal repos, GitHub for Level
-  iris:["iris-sandbox","/home/jeremyking/level_workplace/iris-sandbox"],
-  div:["dividend-bot","/home/jeremyking/workspace/dividend-bot"],
-  ait:["ai-teammate","/home/jeremyking/level_workplace/ai-teammate"],
-  chat:["lat-chatbot","https://github.com/LevelInteractive/lat-chatbot"],
-  gw:["mcp-service-layer","https://github.com/LevelInteractive/mcp-service-layer"],
-  idea:["idea-forge","/home/jeremyking/idea-forge"] };
+const R={ // reusable assets — concept labels (internal URLs/paths removed for the public site)
+  iris:["autonomous-loop engine","#"],
+  div:["safety-gate pattern","#"],
+  ait:["control-plane foundation","#"],
+  chat:["chat base (Vercel AI SDK)","#"],
+  gw:["MCP gateway","#"],
+  idea:["personal ledger","#"] };
 // build: Y=built · P=partial · N=to build. items reference real tree nodes by name.
 const TECH=[
  {tech:"Tools (gateway + browser)", stack:"MCP gateway · claude-in-chrome", build:"Y", items:[
-   {node:"MCP tools", repos:[R.gw], note:"one URL → the fleet"},
+   {node:"MCP tools", repos:[R.gw], note:"one URL → my work tools"},
    {node:"Browser", note:"claude-in-chrome (built)"},
    {node:"Gateway (work tools)", repos:[R.gw]} ]},
  {tech:"Autonomous loop engine", stack:"headless Claude Code · bash scheduler", build:"Y", items:[
    {node:"Run queue", repos:[R.iris]},
    {node:"Schedules", repos:[R.iris]},
    {node:"Triggers", repos:[R.iris]},
-   {node:"Run ledger", repos:[R.iris], note:"iris pattern — reuse"} ]},
+   {node:"Run ledger", repos:[R.iris], note:"reuse the loop engine"} ]},
  {tech:"Safety gate (HITL + guardrails)", stack:"PreToolUse hook + approval + audit", build:"Y", items:[
    {node:"Approval queue (HITL)", repos:[R.div]},
-   {node:"Spend control", repos:[R.div], note:"rules.py"},
+   {node:"Spend control", repos:[R.div], note:"rules engine"},
    {node:"Kill-switch", repos:[R.div]},
    {node:"Audit ledger", repos:[R.div], note:"append-only"} ]},
- {tech:"Control-plane (foundation)", stack:"TS · Vercel AI SDK · ai-teammate", build:"P", items:[
-   {node:"Output protection", repos:[R.ait], note:"Nine Gaps — built, unwired"},
+ {tech:"Control-plane (foundation)", stack:"TS · Vercel AI SDK", build:"P", items:[
+   {node:"Output protection", repos:[R.ait], note:"control-plane — built, unwired"},
    {node:"State & checkpoints", repos:[R.ait], note:"checkpoint / resume"},
    {node:"Execution tiers", repos:[R.ait], note:"tier gating — to wire"} ]},
- {tech:"Agent layer & harness wiring", stack:"orchestrator + sub-agents on the iris engine", build:"N", items:[
+ {tech:"Agent layer & harness wiring", stack:"orchestrator + sub-agents on the loop engine", build:"N", items:[
    {node:"Agent layer"},
    {node:"Orchestrating agent"},
    {node:"Job registry"},
@@ -626,10 +626,10 @@ const TECH=[
    {node:"Memory & Knowledge", note:"local JSONL first"},
    {node:"Knowledge Graph", repos:[R.gw], note:"kg MCP (partial)"},
    {node:"Long-term", note:"vector store later — swappable"} ]},
- {tech:"Interfaces", stack:"this explorer · lat-chatbot · CLI", build:"P", items:[
+ {tech:"Interfaces", stack:"this explorer · chat base · CLI", build:"P", items:[
    {node:"Cockpit dashboard", note:"this artifact → live cockpit later"},
    {node:"Chat", repos:[R.chat], note:"Vercel AI SDK"},
-   {node:"CLI / TUI", note:"headless claude-work"} ]},
+   {node:"CLI / TUI", note:"headless agent CLI"} ]},
  {tech:"My world (data sources)", stack:"my accounts + work gateway", build:"Y", items:[
    {node:"Gmail & Calendar", note:"my Google OAuth"},
    {node:"Asana & GitHub"},

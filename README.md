@@ -22,10 +22,10 @@ architecture explorer — its job is to get the design right *before* any implem
 
 | Layer | Reuses |
 |---|---|
-| Autonomous loop engine | the `iris-sandbox` headless-agent cycle (scheduler + rotation + board + learning log) |
-| Safety gate | the `dividend-bot` two-gate pattern (hard-allowlist hook + human approval, dry-run-first) |
-| Control plane | the `ai-teammate` Nine Gaps (kill-switch, caps, audit ledger, checkpoints) |
-| Chat | `lat-chatbot` (one-gateway Next.js base) |
+| Autonomous loop engine | a proven headless-agent cycle — scheduler + rotation + board + learning log |
+| Safety gate | a two-gate pattern — hard-allowlist hook + human approval, dry-run-first |
+| Control plane | kill-switch, spend caps, audit ledger, checkpoints |
+| Chat | a one-gateway chat base (Vercel AI SDK) |
 | Tools | the MCP gateway (Gmail/Calendar/Asana/Slack/Zoom/analytics/KG) + browser automation |
 
 ## Safety posture
