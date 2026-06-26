@@ -198,6 +198,13 @@ const T = {
               {name:"stocks", sum:"stocks · market", cat:"harness", items:["quotes · charts","portfolio · dividends","watchlist","Robinhood (dividend-bot)"]},
               {name:"gas-prices", sum:"fuel prices", cat:"harness", items:["prices near me","cheapest station","price trends","(GasBuddy-style)"]},
               {name:"shopping", sum:"prices · sales", cat:"harness", items:["product prices","price history · drops","sales · coupons","deal alerts"]},
+              {name:"food", sum:"groceries + delivery", cat:"harness", items:["meal plans · recipes","grocery list","Instacart / DoorDash","reorder my usuals"]},
+              {name:"fitness", sum:"health + fitness", cat:"harness", items:["activity · steps","workouts","sleep","Apple Health / Fitbit / Strava"]},
+              {name:"smart-home", sum:"home devices", cat:"harness", items:["lights · locks · thermostat","routines / scenes","Home Assistant / HomeKit","sensors"]},
+              {name:"transport", sum:"maps + rides", cat:"harness", items:["maps · ETA","Uber / Lyft","transit","traffic"]},
+              {name:"packages", sum:"deliveries", cat:"harness", items:["track incoming","returns / labels","AfterShip / carriers","exceptions"]},
+              {name:"news", sum:"news + read-later", cat:"harness", items:["my feeds","read-later (Pocket)","NewsAPI","summaries"]},
+              {name:"documents", sum:"paperwork + forms", cat:"harness", items:["doc store","form fill","renewals · deadlines","gov portals (browser)"]},
            ]},
            {name:"Browser", sum:"claude-in-chrome", cat:"harness", items:["navigate / read pages","fill forms","screenshots","web errands"]},
            {name:"Local", sum:"my machine", cat:"harness", items:["filesystem (workspace/)","shell (gated)","dividend-bot (Robinhood MCP)","idea-forge ledger"]},
@@ -241,6 +248,14 @@ const T = {
      {name:"People", sum:"relationships", cat:"ext", items:["contacts","birthdays","follow-ups","gift ideas"]},
      {name:"Farm", sum:"hobby farm", cat:"ext", items:["plots · crops","livestock","weather · seasons","supplies · harvest"]},
      {name:"Income", sum:"earning", cat:"ext", items:["side income · gigs","marketplaces","monetizable skills","payouts"]},
+     {name:"Groceries / Food", sum:"meals + delivery", cat:"ext", items:["recipes","grocery list","delivery orders"]},
+     {name:"Fitness", sum:"activity + health data", cat:"ext", items:["steps · workouts","sleep","goals"]},
+     {name:"Smart Home", sum:"devices", cat:"ext", items:["lights · locks · climate","routines","sensors"]},
+     {name:"Transport / Maps", sum:"getting around", cat:"ext", items:["rides","transit","ETAs · traffic"]},
+     {name:"Packages", sum:"deliveries", cat:"ext", items:["incoming","returns","carriers"]},
+     {name:"News / Reading", sum:"feeds + read-later", cat:"ext", items:["news feeds","saved articles","summaries"]},
+     {name:"Vehicle", sum:"my car", cat:"ext", items:["service · maintenance","registration · insurance","recalls"]},
+     {name:"Documents", sum:"paperwork", cat:"ext", items:["forms","renewals","records · deadlines"]},
   ]},
   { name:"Observation", sum:"watches the butler · keep-all", cat:"obs", kids:[
      {name:"Cockpit board", sum:"live activity", cat:"obs", items:["job queue + what it's doing now","deliverables surfaced","streamed from the run"]},
@@ -358,6 +373,46 @@ const JOBS=[
   tools:["gas-prices","shopping"],
   path:["Triggers","Orchestrating agent","Data","Gas prices","Stores / Prices","Comms","Cockpit dashboard"],
   steps:["Scheduled scan (or a price drop)","Orchestrator runs the watcher","Data pulls current prices","cheapest gas near me","+ sales / drops on my list","Comms summarizes the savings","surfaced in the cockpit"]},
+ {name:"Meals & Groceries", team:"Food", tier:"1→2", trigger:"weekly / low stock",
+  tools:["food","lists"],
+  path:["Schedules","Orchestrating agent","Data","Groceries / Food","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Weekly plan (or running low)","Orchestrator runs the food job","check pantry · past orders","pull recipes + build the plan","Reason makes the grocery list","Comms drafts the order","order / delivery → my approval","shown in the cockpit"]},
+ {name:"Schedule & Time-block", team:"Daily", tier:"1→2", trigger:"new task / daily plan",
+  tools:["calendar"],
+  path:["Schedules","Orchestrating agent","Goals / Backlog","Gmail & Calendar","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["A new task lands (or daily plan)","Orchestrator plans my day","read my todos + the backlog","check the calendar for open slots","Reason time-blocks + protects focus","Comms proposes the schedule","calendar changes → my approval","shown in the cockpit"]},
+ {name:"Documents & Paperwork", team:"Admin", tier:"1→2", trigger:"renewal / deadline / I ask",
+  tools:["documents","browser"],
+  path:["Triggers","Orchestrating agent","Documents","Research","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["A renewal nears (or I ask)","Orchestrator runs the paperwork job","pull the doc + requirements","Research the process / forms","Reason lays out steps + deadlines","Comms drafts / pre-fills the forms","submit / file → my approval","shown in the cockpit"]},
+ {name:"Fitness & Wellness", team:"Health", tier:"1", trigger:"daily / after a workout",
+  tools:["fitness","calendar"],
+  path:["Schedules","Orchestrating agent","Data","Fitness","Reason","Comms","Cockpit dashboard"],
+  steps:["Daily check (or post-workout)","Orchestrator runs the fitness job","pull activity · sleep · workouts","against my goals","Reason flags trends + suggestions","Comms writes the wellness note","surfaced in the cockpit"]},
+ {name:"Transport & Navigation", team:"On-demand", tier:"1→2", trigger:"I need to get somewhere",
+  tools:["transport","calendar"],
+  path:["Chat","Orchestrating agent","Transport / Maps","Reason","Action","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["I need to get somewhere","Orchestrator runs the transport job","check rides · transit · ETA","Reason picks cheapest-on-time","Action books / starts navigation","booking → my approval","shown in the cockpit"]},
+ {name:"Smart Home", team:"Home", tier:"1→2", trigger:"routine / event / I ask",
+  tools:["smart-home"],
+  path:["Triggers","Orchestrating agent","Smart Home","Reason","Action","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["A routine fires (or I ask)","Orchestrator runs the home job","read device + sensor state","Reason decides the scene / action","Action sets lights · locks · climate","anything unusual → my approval","shown in the cockpit"]},
+ {name:"Vehicle & Maintenance", team:"Home", tier:"1→2", trigger:"service due / registration / recall",
+  tools:["documents","web search"],
+  path:["Schedules","Orchestrating agent","Vehicle","Research","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Service / registration due (or a recall)","Orchestrator runs the vehicle job","check the car's records","Research the service / forms / recall","Reason plans what's needed + when","Comms drafts booking / reminders","booking / filing → my approval","shown in the cockpit"]},
+ {name:"Package Tracking", team:"Background", tier:"1", trigger:"new shipment / status change",
+  tools:["packages","gmail"],
+  path:["Triggers","Orchestrating agent","Data","Packages","Gmail & Calendar","Comms","Cockpit dashboard"],
+  steps:["A shipment updates (or a new order)","Orchestrator runs the tracking job","Data agent checks status","tracking across carriers","+ confirmations from my mail","Comms summarizes what's arriving","surfaced in the cockpit"]},
+ {name:"Subscriptions Watcher", team:"Money", tier:"1→2", trigger:"renewal / monthly sweep",
+  tools:["banking"],
+  path:["Schedules","Orchestrating agent","Data","Money & Bills","Reason","Comms","Approval queue (HITL)","Cockpit dashboard"],
+  steps:["Monthly sweep (or a renewal looms)","Orchestrator runs the subs job","scan recurring charges","spot price hikes + unused ones","Reason flags what to cut","Comms drafts the cancellations","cancellations → my approval","shown in the cockpit"]},
+ {name:"News & Reading", team:"Daily", tier:"1", trigger:"morning / I ask",
+  tools:["news","read-later"],
+  path:["Schedules","Orchestrating agent","Data","News / Reading","Comms","Deliverables","Cockpit dashboard"],
+  steps:["Morning (or I ask)","Orchestrator runs the news job","pull my feeds + saved reads","filter to what matters to me","Comms writes the digest","saved as a deliverable","shown in the cockpit"]},
 ];
 // the jobs SIT in the queue (Goals/Backlog) — click one there to run its flow
 (function(){ function find(n,nm){ if(n.name===nm)return n; for(const k of (n.kids||[])){const r=find(k,nm); if(r)return r;} return null; }
@@ -545,7 +600,7 @@ document.getElementById("tstop").addEventListener("click",()=>stopFlow(true));
 // ---- build-status overlay: 🟢 built/exists · 🟡 partial · 🔴 to build ----
 const SY=new Set(["My World","Observation","Tools","Generic","Browser","Local","Connectors / API","My accounts (OAuth)","Rate-limit / retry","Run / state","Run queue","Schedules","Triggers","State & checkpoints","Run ledger","Approval queue (HITL)","Spend control","Kill-switch","Audit ledger","Chat","Identity / accounts","Me"]);
 const SP=new Set(["Memory & Knowledge","Context","Output protection","Input protection","Validation","Cockpit dashboard","Money & Bills","Health","Home","Travel","People","Farm","Income","MCP tools","gmail","calendar","banking","stocks","Personal MCP fleet"]);
-const SN=new Set(["Agent layer","Inbound-content guard","Execution tiers","Interfaces — the HOW","Feedback loop","Deliverables","linkedin","indeed","gas-prices","shopping"]);
+const SN=new Set(["Agent layer","Inbound-content guard","Execution tiers","Interfaces — the HOW","Feedback loop","Deliverables","linkedin","indeed","gas-prices","shopping","food","fitness","smart-home","transport","packages","news","documents"]);
 function statusOf(n){ let p=n; while(p){ if(SN.has(p.name))return"n"; if(SY.has(p.name))return"y"; if(SP.has(p.name))return"p"; p=p.parent; } return"n"; }
 let buildMode=false;
 function recolor(){ const C={y:"#1f7a3d",p:"#b8860b",n:"#8a2a2a"}; nodes.forEach(n=>{ n._r.setAttribute("fill", buildMode?C[statusOf(n)]:n._fill0); }); }
@@ -659,6 +714,16 @@ const TECH=[
  {tech:"Personal: earning · farm · making", stack:"research + web + browser + a domain store (to wire)", build:"N", items:[
    {node:"Income", note:"side income · gigs · monetizing — research + ideas"},
    {node:"Farm", note:"crops · livestock · seasons"} ]},
+ {tech:"Personal: home, food & getting around", stack:"smart-home + maps + groceries + carriers (to wire)", build:"N", items:[
+   {node:"Groceries / Food", note:"recipes · groceries · delivery"},
+   {node:"Smart Home", note:"Home Assistant / HomeKit"},
+   {node:"Transport / Maps", note:"rides · transit · ETA"},
+   {node:"Packages", note:"multi-carrier tracking"},
+   {node:"Vehicle", note:"service · registration · recalls"} ]},
+ {tech:"Personal: health, admin & news", stack:"fitness + documents + news (to wire)", build:"N", items:[
+   {node:"Fitness", note:"Apple Health / Fitbit / Strava"},
+   {node:"Documents", note:"forms · renewals · gov portals"},
+   {node:"News / Reading", note:"feeds + read-later"} ]},
 ];
 function flyTo(nm){ const n=findNode(nm); if(n){ hlNode=n; zoomTo(n,0.55); lod(); } }
 function renderTech(){ const L=document.getElementById('tlist'); L.innerHTML='';

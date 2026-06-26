@@ -11,9 +11,12 @@ architecture explorer — its job is to get the design right *before* any implem
 
 - **Architecture tree** — 5 regions: **Me / Interactors**, **The Butler** (gated core: input protection →
   agent layer → harness → output protection), **My World** (my data + tools), **Observation**, **Feedback loop**.
-- **Jobs** — 25 personal jobs (daily brief, inbox monitor, calendar prep, money & bills, investing,
-  job hunt, family, health, home, home repair, travel, people, hobby farm, income, ideas, lists,
-  shopping, gas & deals, …). Click any job to watch its packet flow through the system.
+- **Jobs** — 35 personal jobs across every everyday-life domain: comms (inbox, email monitor),
+  time (daily brief, calendar prep, schedule/time-block, news), money (bills, investing, subscriptions,
+  income), career (job hunt), home (errands, repair, smart-home, vehicle), food (meals & groceries),
+  health & fitness, family, people, travel, transport, shopping (deals, gas, packages), documents &
+  paperwork, research, ideas, lists, web errands, and a free-form task runner. Click any job to watch
+  its packet flow through the system.
 - **Built?** overlay — honest reuse map: green = already exists/reusable, yellow = partial, red = to build.
 - **Tech** key — what each part wires to (the real repos/assets it reuses).
 - **Comments** — tag any box to annotate or redirect the design.
@@ -26,7 +29,7 @@ architecture explorer — its job is to get the design right *before* any implem
 | Safety gate | a two-gate pattern — hard-allowlist hook + human approval, dry-run-first |
 | Control plane | kill-switch, spend caps, audit ledger, checkpoints |
 | Chat | a one-gateway chat base (Vercel AI SDK) |
-| Tools | a personal MCP fleet (gmail · calendar · linkedin · indeed · banking · stocks · gas-prices · shopping) + browser automation |
+| Tools | a 15-MCP personal fleet (gmail · calendar · linkedin · indeed · banking · stocks · gas-prices · shopping · food · fitness · smart-home · transport · packages · news · documents) + browser automation |
 
 ## Safety posture
 
