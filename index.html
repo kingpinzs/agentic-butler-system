@@ -86,12 +86,29 @@
   .trow a.trepo{ font-size:11px; color:#7fd0ff; text-decoration:none; white-space:nowrap; }
   .trow a.trepo:hover{ text-decoration:underline; }
   .trow .tnobuild{ font-size:11px; color:#c98a6a; white-space:nowrap; }
+  /* ---- mobile / small-screen layout ---- */
+  @media (max-width:700px){
+    #hud{ top:8px; left:10px; right:10px; }
+    #title{ font-size:13px; } #title small{ font-size:10.5px; line-height:1.3; }
+    #crumb{ display:none; }            /* breadcrumb crowds the title on phones */
+    #hint{ display:none; }             /* desktop instructions; redundant on touch */
+    #controls{ left:8px; right:8px; bottom:8px; gap:6px; flex-wrap:wrap; justify-content:center; }
+    #controls button{ flex:0 1 auto; padding:11px 12px; font-size:13px; min-height:42px; }
+    /* panels become full-width bottom sheets above the (wrapped) controls */
+    #commentpanel, #techpanel, #jobpanel{ top:auto; left:8px; right:8px; width:auto; bottom:112px; max-height:48vh; }
+    #tour{ left:8px; right:8px; transform:none; max-width:none; bottom:112px; flex-wrap:wrap; justify-content:center; gap:10px; }
+    #tour .tctl button{ padding:9px 12px; min-height:40px; }
+    #buildlegend{ left:8px; font-size:13px; line-height:1.6; padding:10px 12px; }
+    #buildlegend .sw{ width:18px; height:18px; }
+    .cmt .cbtns button{ padding:8px 10px; font-size:12px; }
+    #commentpanel textarea, #commentpanel input{ font-size:16px; }  /* 16px stops iOS focus-zoom */
+  }
 </style>
 </head>
 <body>
 <canvas id="bg"></canvas>
 <div id="hud">
-  <div id="title">The Butler — Zoom Explorer<small>my agentic assistant · design blueprint · scroll to zoom · drag to pan · click a box to dive · click a job to trace its path</small></div>
+  <div id="title">The Butler — Zoom Explorer<small>my agentic assistant · design blueprint · pinch / scroll to zoom · drag to pan · tap a box to dive · tap a job to trace it</small></div>
   <div id="crumb"></div>
 </div>
 <div id="stage"><svg id="svg"><defs>
