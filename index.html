@@ -11,7 +11,7 @@
     background:radial-gradient(ellipse 120% 95% at 50% 36%, #122a47 0%, #0b1626 40%, #070c16 72%, #04060a 100%);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; overflow:hidden; }
   #bg{ position:fixed; inset:0; z-index:0; pointer-events:none; }
-  #stage{ position:fixed; inset:0; cursor:grab; }
+  #stage{ position:fixed; inset:0; cursor:grab; touch-action:none; }
   #stage.grabbing{ cursor:grabbing; }
   svg{ width:100%; height:100%; display:block; }
   rect.node{ vector-effect:non-scaling-stroke; }
@@ -507,8 +507,11 @@ nodes.forEach(n=>{ if(!n.links||!n._cr)return; n._lp=[];
 
 // ---------- zoom / pan ----------
 let W=innerWidth,H=innerHeight;
-const fit=Math.min(W/RW,H/RH)*0.92, kMin=fit*0.6, kMax=fit*2200;
+let fit,kMin,kMax;
+function recomputeFit(){ fit=Math.min(W/RW,H/RH)*0.92; kMin=fit*0.6; kMax=fit*2200; }
+recomputeFit();
 let t={k:fit,x:(W-RW*fit)/2,y:(H-RH*fit)/2}; let zoomRAF=null;
+function fitHome(){ recomputeFit(); t.k=fit; t.x=(W-RW*fit)/2; t.y=(H-RH*fit)/2; }
 function apply(){G.setAttribute("transform",`translate(${t.x},${t.y}) scale(${t.k})`);lod();}
 function lod(){
   for(const n of nodes){
@@ -543,6 +546,29 @@ let dragging=false,lx,ly,moved=false;
 stage.addEventListener("mousedown",e=>{dragging=true;moved=false;lx=e.clientX;ly=e.clientY;stage.classList.add("grabbing");});
 window.addEventListener("mousemove",e=>{if(!dragging)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>3)moved=true;t.x+=e.clientX-lx;t.y+=e.clientY-ly;lx=e.clientX;ly=e.clientY;apply();});
 window.addEventListener("mouseup",()=>{dragging=false;stage.classList.remove("grabbing");});
+// ---- touch: one-finger pan + two-finger pinch-zoom (mobile) ----
+let tMode=0, tDist=0, tMid=null, tlx=0, tly=0;
+stage.addEventListener("touchstart",e=>{
+  if(e.touches.length===1){ tMode=1; moved=false; tlx=e.touches[0].clientX; tly=e.touches[0].clientY; }
+  else if(e.touches.length>=2){ tMode=2; moved=true; const a=e.touches[0],b=e.touches[1],r=svg.getBoundingClientRect();
+    tDist=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    tMid=[(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top]; }
+},{passive:false});
+stage.addEventListener("touchmove",e=>{ e.preventDefault();
+  if(tMode===1 && e.touches.length===1){ const x=e.touches[0].clientX,y=e.touches[0].clientY;
+    if(Math.abs(x-tlx)+Math.abs(y-tly)>3) moved=true; t.x+=x-tlx; t.y+=y-tly; tlx=x; tly=y; apply(); }
+  else if(e.touches.length>=2){ tMode=2; const a=e.touches[0],b=e.touches[1],r=svg.getBoundingClientRect();
+    const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    const mx=(a.clientX+b.clientX)/2-r.left,my=(a.clientY+b.clientY)/2-r.top;
+    if(tDist>0 && t.k>0){ const k2=clamp(t.k*(d/tDist),kMin,kMax),f=k2/t.k;
+      t.x=mx-f*(mx-t.x); t.y=my-f*(my-t.y); t.k=k2;
+      if(tMid){ t.x+=mx-tMid[0]; t.y+=my-tMid[1]; } }
+    tDist=d; tMid=[mx,my]; apply(); }
+},{passive:false});
+function tEnd(e){ if(e.touches.length===0){ tMode=0; tDist=0; tMid=null; }
+  else if(e.touches.length===1){ tMode=1; tDist=0; tMid=null; tlx=e.touches[0].clientX; tly=e.touches[0].clientY; } }
+stage.addEventListener("touchend",tEnd,{passive:false});
+stage.addEventListener("touchcancel",tEnd,{passive:false});
 function camTo(k2,x2,y2){ if(zoomRAF)cancelAnimationFrame(zoomRAF); const s={...t},t0=performance.now(),dur=560;
   (function a(now){const u=clamp((now-t0)/dur,0,1),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
     t.k=s.k+(k2-s.k)*e;t.x=s.x+(x2-s.x)*e;t.y=s.y+(y2-s.y)*e;apply();if(u<1)zoomRAF=requestAnimationFrame(a);else zoomRAF=null;})(t0); }
@@ -552,7 +578,8 @@ function fitNodes(arr,mg){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; arr.forEach(n=>{x0
 document.getElementById("reset").addEventListener("click",()=>zoomTo(T));
 document.getElementById("out").addEventListener("click",()=>{const cx=(W/2-t.x)/t.k,cy=(H/2-t.y)/t.k;let fo=T;
   for(const n of nodes){if(cx>=n.x&&cx<=n.x+n.w&&cy>=n.y&&cy<=n.y+n.h&&n.h*t.k>=H*0.5&&n.depth>fo.depth)fo=n;}zoomTo(fo.parent||T);});
-addEventListener("resize",()=>{W=innerWidth;H=innerHeight;apply();});
+addEventListener("resize",()=>{ const wasOk=W>0&&H>0&&isFinite(t.k)&&t.k>0; W=innerWidth;H=innerHeight;
+  recomputeFit(); if(!wasOk && W>0 && H>0) fitHome(); else t.k=clamp(t.k,kMin,kMax); apply(); });
 
 // ---- Jobs animation: a 📦 data packet flows through each system the job touches ----
 let hlNode=null, flowSet=null, flow=null, flowRAF=null;
